@@ -8,13 +8,19 @@
    width follows from the aspect ratio. Nothing is cropped. The listing shows
    it at 1em high (11px), so 32px is sharp on a 2x or 3x screen.
 
+   Output: artists/<slug>/images/poster-preview.jpg
+
+   The preview is the picture over a hovered cluster of the ship. The page
+   shows it at 8rem high (88px), so 264px is sharp on a 3x screen. A poster
+   that is less than 264px high keeps its own height.
+
    This script also limits each poster to 1600px on its longer side.
 
    The script uses macOS `sips`, so it needs no npm package. Run it after you
    add or replace a poster:
 
-     node scripts/make-thumbs.js            # only posters without a thumb
-     node scripts/make-thumbs.js --force    # remake every thumb */
+     node scripts/make-thumbs.js            # only the missing files
+     node scripts/make-thumbs.js --force    # remake every file */
 
 const fs = require('fs');
 const path = require('path');
@@ -22,6 +28,7 @@ const { execFileSync } = require('child_process');
 
 const ARTISTS_DIR = path.join(__dirname, '..', 'artists');
 const THUMB_SIZE = 32;
+const PREVIEW_SIZE = 264;
 const POSTER_MAX = 1600;
 const force = process.argv.includes('--force');
 
@@ -43,7 +50,6 @@ let made = 0;
 for (const slug of fs.readdirSync(ARTISTS_DIR).sort()) {
   const imagesDir = path.join(ARTISTS_DIR, slug, 'images');
   const poster = path.join(imagesDir, 'poster.jpg');
-  const thumb = path.join(imagesDir, 'poster-thumb.jpg');
   if (!fs.existsSync(poster)) continue;
 
   // Keep the poster at a web size.
@@ -52,13 +58,15 @@ for (const slug of fs.readdirSync(ARTISTS_DIR).sort()) {
     sips(['-Z', String(POSTER_MAX), poster]);
   }
 
-  if (fs.existsSync(thumb) && !force) continue;
-
-  // Scale the poster to THUMB_SIZE high. The width keeps the aspect ratio.
-  sips(['--resampleHeight', String(THUMB_SIZE), poster, '--out', thumb]);
-  sips(['-s', 'formatOptions', '80', thumb]);
-
-  console.log(`  Thumb: artists/${slug}/images/poster-thumb.jpg`);
-  made++;
+  // Scale the poster to each height. The width keeps the aspect ratio.
+  const height = size(poster).height;
+  for (const [name, wanted] of [['poster-thumb.jpg', THUMB_SIZE], ['poster-preview.jpg', PREVIEW_SIZE]]) {
+    const out = path.join(imagesDir, name);
+    if (fs.existsSync(out) && !force) continue;
+    sips(['--resampleHeight', String(Math.min(wanted, height)), poster, '--out', out]);
+    sips(['-s', 'formatOptions', '80', out]);
+    console.log(`  Made: artists/${slug}/images/${name}`);
+    made++;
+  }
 }
-console.log(`Made ${made} thumbnail(s).`);
+console.log(`Made ${made} file(s).`);

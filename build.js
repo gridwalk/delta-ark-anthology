@@ -93,6 +93,11 @@ function loadArtists() {
       thumb: thumbSize
         ? { src: `/artists/${folder.name}/images/poster-thumb.jpg`, ...thumbSize }
         : null,
+      // The larger picture over a hovered cluster of the ship (see
+      // ship-thumb.js). scripts/make-thumbs.js makes it too.
+      preview: fs.existsSync(path.join(ARTISTS_DIR, folder.name, 'images', 'poster-preview.jpg'))
+        ? `/artists/${folder.name}/images/poster-preview.jpg`
+        : null,
       // The full poster, for the artwork view when there is no video.
       poster: fs.existsSync(path.join(ARTISTS_DIR, folder.name, 'images', 'poster.jpg'))
         ? `/artists/${folder.name}/images/poster.jpg`
