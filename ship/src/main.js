@@ -736,8 +736,11 @@ function updatePick(time) {
   const candidate = pickGroup();
   // On the about view (the exploded ship), the open water goes back too. A drag
   // there turns the camera, so it keeps the plain cursor.
-  const exits = candidate === null && explodeOn && !dragging;
-  document.body.style.cursor = exits ? EXIT_CURSOR : candidate === null ? '' : 'pointer';
+  // On the listing, the whole 3D view has the crosshair, also over the
+  // containers: their light and thumbnail show that a click opens them.
+  if (!explodeOn) document.body.style.cursor = 'crosshair';
+  else if (candidate !== null) document.body.style.cursor = 'pointer';
+  else document.body.style.cursor = dragging ? '' : EXIT_CURSOR;
   if (candidate !== null && candidate === shipHover) {
     lastOnGroup.x = pointer.x;
     lastOnGroup.y = pointer.y;
@@ -799,8 +802,8 @@ const VIEW_DROP = 0.08;
 // window down: the middle of the space that the text column leaves free (see
 // updateViewOffset).
 let offsetShare = 1;
-// The shift runs on the same clock and the same ease as the camera's flight,
-// so the picture stops moving when the camera does.
+// On the way to an artist, the shift runs with the laser (see LASER_TIME). On
+// the way back, it runs with the camera's flight.
 let offsetGoal = 1;
 let offsetFrom = 1;
 let offsetT = 1; // 0 to 1 through the current shift
@@ -835,7 +838,7 @@ function updateViewOffset(delta) {
     offsetT = 0;
   }
   if (offsetT < 1) {
-    offsetT = Math.min(1, offsetT + delta / focusTime);
+    offsetT = Math.min(1, offsetT + delta / (focused === null ? focusTime : Math.min(LASER_TIME, focusTime)));
     offsetShare = offsetFrom + (goal - offsetFrom) * easeInOutSine(offsetT);
     changed = true;
   }
@@ -977,7 +980,12 @@ let ringOn = false;
 // the camera on every frame, AIM_DEPTH in front of it, which is nearer than
 // the ship and the water.
 const AIM_DEPTH = 6;
-const LASER_TIME = 0.8; // seconds for the laser to reach the box
+// Seconds for the laser to reach the box. The chunk reaches its corner, and the
+// picture its shift, in the same time at the same pace. The line between the
+// two ends then keeps its final angle from the start and only grows. With
+// different times, it swings from one side to the other. The camera's turn and
+// distance take longer (focusTime).
+const LASER_TIME = 1.2;
 const CROSS_TIME = 0.25; // seconds for the X to reach the corners
 const CROSS_HOLD = 0.15; // seconds that the X and the frame stand before the media
 const easeOutCubic = (t) => 1 - Math.pow(1 - t, 3);
@@ -998,11 +1006,11 @@ const pixelAt = (depth) =>
 const depthOf = (point) => -point.clone().applyMatrix4(camera.matrixWorldInverse).z;
 
 // The place in the world that shows at (`x`, `y`) in viewport pixels,
-// AIM_DEPTH in front of the camera.
-function aimAt(x, y) {
+// `depth` in front of the camera.
+function aimAt(x, y, depth = AIM_DEPTH) {
   const place = new THREE.Vector3((x / window.innerWidth) * 2 - 1, 1 - (y / window.innerHeight) * 2, 0.5);
   place.applyMatrix4(camera.projectionMatrixInverse);
-  return place.multiplyScalar(-AIM_DEPTH / place.z).applyMatrix4(camera.matrixWorld);
+  return place.multiplyScalar(-depth / place.z).applyMatrix4(camera.matrixWorld);
 }
 const aimAtBox = (right = 0, down = 0) =>
   aimAt(
@@ -1016,6 +1024,17 @@ const depthShare = (from, to) => {
   return share > 0 ? share : 1;
 };
 
+// Where the laser's tip was on the screen at the click, in viewport pixels, and
+// its depth. The tip goes from there to the box in a straight line on the
+// screen, so the camera's turn does not swing it.
+let tipPlace = null;
+function placeOf(point) {
+  const depth = depthOf(point);
+  if (depth <= camera.near) return null; // behind the camera
+  const p = point.clone().project(camera);
+  return { x: ((p.x + 1) / 2) * window.innerWidth, y: ((1 - p.y) / 2) * window.innerHeight, depth };
+}
+
 // Keeps the laser on the box. When it arrives, the X opens, then the frame
 // shows, and then the framing page gets 'ship:arrived' and opens the media.
 function updateCross(delta) {
@@ -1023,6 +1042,7 @@ function updateCross(delta) {
   if (focused !== null) {
     camera.updateMatrixWorld();
     const centre = aimAtBox();
+    if (tipPlace) laser.tipFrom.copy(aimAt(tipPlace.x, tipPlace.y, tipPlace.depth));
     laser.follow(centre, depthShare(laser.tipFrom, centre));
   }
   crossFor = on ? crossFor + delta : 0;
@@ -1179,10 +1199,12 @@ function focusGroup(group) {
   const view = focusView(start, theta, tilt);
   // The laser arrives long before the camera (see AIM_DEPTH).
   camera.updateMatrixWorld();
-  laser.fire(start, aimAtBox(), LASER_TIME, easeInOutSine);
+  laser.fire(start, aimAtBox(), Math.min(LASER_TIME, focusTime), easeInOutSine);
+  tipPlace = placeOf(laser.tipFrom);
   ringOn = true;
   controls.autoRotate = false;
-  flight.fly(view.position, view.end, focusTime, easeInOutSine);
+  // The chunk, where the laser starts, also goes straight on the screen.
+  flight.flyWith(start, view.position, view.end, focusTime, easeInOutSine, Math.min(LASER_TIME, focusTime));
   crossFor = 0;
   arrived = false;
 }

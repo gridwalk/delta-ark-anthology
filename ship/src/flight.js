@@ -1,4 +1,4 @@
-import { MathUtils, Spherical, Vector3 } from 'three/webgpu';
+import { MathUtils, PerspectiveCamera, Spherical, Vector3 } from 'three/webgpu';
 
 const DURATION = 1.2; // seconds for one flight
 
@@ -12,13 +12,26 @@ export const easeInOutSine = (t) => (1 - Math.cos(Math.PI * t)) / 2;
  *
  * A flight moves the orbit target in a straight line and the camera's offset
  * from the target in spherical coordinates, so the camera swings around the
- * ship on an arc instead of cutting through it.
+ * ship on an arc instead of cutting through it. With flyWith, one point of the
+ * ship goes in a straight line on the screen while the camera turns.
  */
 export function createFlight(camera, controls) {
   let flight = null;
 
   const offsetOf = (position, target) =>
     new Spherical().setFromVector3(position.clone().sub(target));
+
+  // Where `point` shows to a camera at `position` that looks at `target`: how
+  // far across and up, as shares of its depth, and the depth.
+  const eye = new PerspectiveCamera();
+  const placeIn = (point, position, target) => {
+    eye.up.copy(camera.up);
+    eye.position.copy(position);
+    eye.lookAt(target);
+    eye.updateMatrixWorld();
+    const p = point.clone().applyMatrix4(eye.matrixWorldInverse);
+    return { x: -p.x / p.z, y: -p.y / p.z, depth: -p.z };
+  };
 
   return {
     /** How far the current flight is, 0 to 1. 1 when there is none. */
@@ -41,6 +54,19 @@ export function createFlight(camera, controls) {
       controls.enabled = false;
     },
 
+    /**
+     * The same flight as `fly`, but `point` goes straight across the screen
+     * from its place now to its place at the end, in `pointTime` seconds. The
+     * turn and the distance take the whole `duration`.
+     */
+    flyWith(point, position, target, duration, ease, pointTime = duration) {
+      const from = placeIn(point, camera.position, controls.target);
+      const to = placeIn(point, position, target);
+      this.fly(position, target, duration, ease);
+      // A point behind the camera has no place on the screen.
+      if (from.depth > 1 && to.depth > 1) flight.held = { point: point.clone(), from, to, share: pointTime / duration };
+    },
+
     /** Advances a flight. Returns true while a flight owns the camera. */
     update(delta) {
       if (!flight) return false;
@@ -55,9 +81,22 @@ export function createFlight(camera, controls) {
         MathUtils.lerp(from.phi, to.phi, e),
         from.theta + flight.turn * e,
       );
-      camera.position.setFromSpherical(offset).add(target);
+      if (flight.held) {
+        // The camera's direction comes from the arc. Its position is then the
+        // one that shows the point at its place.
+        const { point, from: a, to: b, share } = flight.held;
+        const p = flight.ease(Math.min(1, flight.t / share));
+        const back = new Vector3().setFromSpherical(offset);
+        camera.lookAt(camera.position.clone().sub(back));
+        const depth = a.depth * Math.pow(b.depth / a.depth, e);
+        const place = new Vector3(MathUtils.lerp(a.x, b.x, p), MathUtils.lerp(a.y, b.y, p), -1);
+        camera.position.copy(point).sub(place.multiplyScalar(depth).applyQuaternion(camera.quaternion));
+        target.copy(camera.position).sub(back);
+      } else {
+        camera.position.setFromSpherical(offset).add(target);
+        camera.lookAt(target);
+      }
       controls.target.copy(target);
-      camera.lookAt(target);
 
       if (flight.t >= 1) {
         flight = null;
