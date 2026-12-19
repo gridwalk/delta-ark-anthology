@@ -257,8 +257,8 @@ export function createOutline(scenePass, options = {}) {
         return value;
       };
       if (cargoColor) {
-        // Cargo is in the green channel.
-        stroke = mix(stroke, cargoColor, maskNear('g'));
+        // Cargo is in the green channel, at 1 or more (see zone.js).
+        stroke = mix(stroke, cargoColor, min(maskNear('g'), 1));
       }
       if (highlightColor) {
         // The lit group's strokes take the highlight colour, the same edge

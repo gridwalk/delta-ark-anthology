@@ -9,13 +9,16 @@ import { createFill } from './fill.js';
 import { createModuleView } from './modules.js';
 import { createHighlight, startFan } from './highlight.js';
 import { createTowers } from './towers.js';
-import { createLaser } from './laser.js';
+import { createLaser, createLine, createRing } from './laser.js';
 import { explodeAmount } from './explode.js';
 import { createDrop } from './drop.js';
 import { clock, isShown, transition } from './visibility.js';
 import { GROUPING, chooseKept } from './cargo.js';
+import { onTheWay } from './travel.js';
+import { screenBox } from './screen-box.js';
+import { zone } from './zone.js';
 import { createPanels, fitView, VIEWS } from './panels.js';
-import { createFlight } from './flight.js';
+import { createFlight, easeInOutSine } from './flight.js';
 import { createDitherParams, dither } from './dither.js';
 import { createSmearParams, smear } from './smear.js';
 
@@ -66,6 +69,12 @@ const PIXEL_SCALE = Math.min(window.devicePixelRatio, 2);
 // - smear.step: pixels that the smear moves on each step.
 // - smear.rects: the number of rectangles, up to 16.
 // - smear.size: the largest rectangle, as a share of the smear area.
+// - smear.area: the smear area, as a share of the ship's width and height on
+//   the screen. 1 is the whole ship. Less keeps the smear nearer its middle.
+// - smear.faces: TEST. 1 puts the smear on faces of the cargo inside the
+//   tile's rectangle (see zone.js). 0 puts it on random rectangles. The values
+//   rects, size, and area are for the rectangles only.
+// - smear.faceShare: the share of those faces that are in use.
 // - smear.clearBlack: 1 makes black pixels in the moved copy transparent, so
 //   only the bright lines leave trails. 0 moves the whole copy.
 // - camera.spin: the speed of the automatic rotation. 2 is one turn in 30
@@ -87,7 +96,7 @@ const TUNE = {
   fog: { front: 1, back: 4.25, curve: 2.3 },
   cargo: { keep: 0.9, build: 40, overlap: 1 },
   tiles: { fogPush: 2.2, lineWeight: 3 },
-  smear: { step: 1, rects: 16, size: 0.15, clearBlack: 1 },
+  smear: { step: 1, rects: 16, size: 0.15, area: 0.6, faces: 1, faceShare: 0.5, clearBlack: 1 },
   camera: { spin: 0.15, hold: 0, settle: 0.02 },
   highlight: { fan: 23, towerOdds: 0.25, towerRate: 20 },
 };
@@ -111,6 +120,8 @@ SMEAR.step.value = TUNE.smear.step;
 SMEAR.rects.value = TUNE.smear.rects;
 SMEAR.size.value = TUNE.smear.size;
 SMEAR.clearBlack.value = TUNE.smear.clearBlack;
+SMEAR.faces.value = TUNE.smear.faces;
+zone.share.value = TUNE.smear.faceShare;
 
 function applyTune(next) {
   for (const group of Object.keys(TUNE)) {
@@ -124,6 +135,8 @@ function applyTune(next) {
   SMEAR.rects.value = TUNE.smear.rects;
   SMEAR.size.value = TUNE.smear.size;
   SMEAR.clearBlack.value = TUNE.smear.clearBlack;
+  SMEAR.faces.value = TUNE.smear.faces;
+  zone.share.value = TUNE.smear.faceShare;
   if (!DITHER) return;
   DITHER.levels.value = TUNE.dither.levels;
   DITHER.dot.value = Math.max(1, Math.round(TUNE.dither.dot * PIXEL_SCALE));
@@ -341,7 +354,7 @@ function buildPipeline(target, viewCamera, { sea = true, depthThreshold, backdro
   let out = renderOutput(frame);
   // The smear goes before the dither, so the smeared image gets the dither
   // too.
-  if (smearParams) out = smear(out, smearParams);
+  if (smearParams) out = smear(out, smearParams, scenePass.getTextureNode('output'));
   // The tile backdrop lines are dotted already, so they skip the dither.
   if (DITHER) out = dither(out, DITHER, outline.undithered);
   result.outputNode = out;
@@ -380,12 +393,15 @@ function onMessage(event) {
     viewCenterX = Number.isFinite(event.data.x) ? event.data.x : null;
     return;
   }
-  // { type: 'ship:focusCenter', x, y } is where, in viewport pixels, the
-  // laser's end goes on the artwork view: the centre of the media box. null
+  // { type: 'ship:focusCenter', x, y, width, height } is the media box on the
+  // artwork view, in viewport pixels: its centre and its size. The camera
+  // looks at the centre, and the X goes to the corners. null
   // is the middle of the window on that axis.
   if (event.data?.type === 'ship:focusCenter') {
     focusCenterX = Number.isFinite(event.data.x) ? event.data.x : null;
     focusCenterY = Number.isFinite(event.data.y) ? event.data.y : null;
+    focusWidth = Number.isFinite(event.data.width) ? event.data.width : 0;
+    focusHeight = Number.isFinite(event.data.height) ? event.data.height : 0;
     applyViewOffset();
     camera.updateProjectionMatrix();
     return;
@@ -393,10 +409,27 @@ function onMessage(event) {
   // { type: 'ship:focus', group } fires the laser from that chunk and flies
   // the camera out along it. group: null goes back (see focusGroup).
   if (event.data?.type === 'ship:focus') {
-    // `duration` (seconds) is the whole transition on the framing page. The
-    // camera's flight takes all of it, so it ends last (see focusTime).
+    // `duration` (seconds) is the time of the camera's flight (see focusTime).
     if (Number.isFinite(event.data.duration)) focusTime = event.data.duration;
+    // `frame` is true for an artwork with media.
+    if (event.data.group !== null) frameOn = event.data.frame !== false;
     focusGroup(Number.isInteger(event.data.group) ? event.data.group : null);
+    return;
+  }
+  // { type: 'ship:stub', group } raises the short line under that chunk's
+  // thumbnail. group: null takes it down (see updateStub).
+  if (event.data?.type === 'ship:stub') {
+    stubGroup = Number.isInteger(event.data.group) ? event.data.group : null;
+    return;
+  }
+  // { type: 'ship:marker', box, held } is the place of the open thumbnail
+  // while it takes clicks, in viewport pixels, and `held` is true while the
+  // pointer is on it. box: null when it takes no clicks (see updatePick).
+  if (event.data?.type === 'ship:marker') {
+    marker = event.data.box ?? null;
+    // The pointer left the thumbnail: the wait for its next place starts now.
+    if (markerHeld && !event.data.held) leftAt = performance.now() / 1000;
+    markerHeld = Boolean(event.data.held);
     return;
   }
   if (event.data?.type === 'ship:tune') {
@@ -517,6 +550,19 @@ const pickShift = new THREE.Vector3();
 const pickHit = new THREE.Vector3();
 const raycaster = new THREE.Raycaster();
 let shipHover = null; // the group that the pointer lit, or null
+
+// The thumbnail over a hovered chunk takes clicks, but it is on the framing
+// page, with a gap between it and the chunk. The hover stays on the chunk
+// while the pointer crosses the gap (see onTheWay) and while it is on the
+// thumbnail. A pointer that rests in the gap for TRAVEL_REST lets go, so the
+// chunks behind the gap stay within reach.
+const TRAVEL_REST = 0.25; // seconds
+const LEAVE_WAIT = 0.1; // seconds for the page to say where the pointer went
+let marker = null;
+let markerHeld = false;
+let leftAt = 0;
+let movedAt = 0;
+const lastOnGroup = { x: 0, y: 0 }; // the pointer's last place on the chunk
 let pickPending = null;
 let pickSince = 0;
 
@@ -524,6 +570,7 @@ window.addEventListener('pointermove', (event) => {
   pointer.x = event.clientX;
   pointer.y = event.clientY;
   pointer.inside = true;
+  movedAt = performance.now() / 1000;
 });
 
 // On the artwork view (an artist is chosen), the orbit controls are off: no
@@ -552,7 +599,7 @@ window.addEventListener('pointerdown', (event) => {
   pressAt = { x: event.clientX, y: event.clientY };
 });
 window.addEventListener('pointerup', (event) => {
-  if (!pressAt) return;
+  if (!pressAt || event.button !== 0) return;
   const moved = Math.hypot(event.clientX - pressAt.x, event.clientY - pressAt.y);
   pressAt = null;
   if (moved > CLICK_SLOP) return;
@@ -560,9 +607,10 @@ window.addEventListener('pointerup', (event) => {
   pointer.y = event.clientY;
   pointer.inside = true;
   const group = pickGroup(true);
-  if (group === null) return;
-  // On the artwork view, a click on any container goes back to the listing.
-  if (focused !== null) {
+  // On the artwork view, a click anywhere on the ship or on the open water
+  // goes back to the listing. On the about view, a click on the open water
+  // does too. On the listing, the framing page ignores it.
+  if (focused !== null || group === null) {
     highlight.setAll(false);
     if (window.parent !== window) {
       window.parent.postMessage({ type: 'ship:home' }, window.location.origin);
@@ -579,14 +627,27 @@ window.addEventListener('pointerup', (event) => {
     focusGroup(group);
   }
 });
+// Escape goes to the framing page, which decides what it does. This window has
+// the keyboard focus after a click on the ship.
+window.addEventListener('keydown', (event) => {
+  if (event.key !== 'Escape' || event.repeat || window.parent === window) return;
+  window.parent.postMessage({ type: 'ship:escape' }, window.location.origin);
+});
+
 // The pointer left the ship, maybe onto a name in the listing. The ship drops
-// its own hover at once, without a delay, and does not clear the light
-// itself: the framing page clears it, but only if no name has the hover.
+// its own hover and does not clear the light itself: the framing page clears
+// it, but only if no name has the hover. With a thumbnail up, the ship first
+// waits a moment, because the pointer can be on the thumbnail (see updatePick).
 document.documentElement.addEventListener('mouseleave', () => {
   pointer.inside = false;
   document.body.style.cursor = '';
   highlight.setAll(false);
-  if (shipHover === null) return;
+  leftAt = performance.now() / 1000;
+  if (shipHover === null || (marker && stubUp === shipHover)) return;
+  leaveShip();
+});
+
+function leaveShip() {
   shipHover = null;
   pickPending = null;
   if (window.parent !== window) {
@@ -594,7 +655,7 @@ document.documentElement.addEventListener('mouseleave', () => {
   } else {
     setGroup(null);
   }
-});
+}
 
 // The nearest container in view under the pointer: its group goes in the
 // return value, and its index in pickModule. Null if there is none.
@@ -618,26 +679,44 @@ function pickGroup(forClick = false) {
   const now = clock.value;
   let best = Infinity;
   let group = null;
-  for (let n = 0; n < moduleGroup.length; n++) {
-    if (moduleGroup[n] < 0 || !isShown(cargo, n, now)) continue;
-    pickBox.min.fromArray(boxes, n * 6);
-    pickBox.max.fromArray(boxes, n * 6 + 3);
+  // Tests one box of module n: its six numbers start at `at` in `source`.
+  const test = (n, source, at) => {
+    pickBox.min.fromArray(source, at);
+    pickBox.max.fromArray(source, at + 3);
     // In the exploded view, the box moves with its container.
     if (explodeAmount.value > 0 && cargo.userData.explode) {
       pickShift.fromArray(cargo.userData.explode, n * 3).multiplyScalar(explodeAmount.value);
       pickBox.min.add(pickShift);
       pickBox.max.add(pickShift);
     }
-    if (!pickRay.intersectBox(pickBox, pickHit)) continue;
+    if (!pickRay.intersectBox(pickBox, pickHit)) return;
     const distance = pickHit.distanceToSquared(pickRay.origin);
     if (distance < best) {
       best = distance;
       group = moduleGroup[n];
       pickModule = n;
     }
+  };
+  for (let n = 0; n < moduleGroup.length; n++) {
+    if (moduleGroup[n] >= 0 && isShown(cargo, n, now)) test(n, boxes, n * 6);
+  }
+  // A tower counts as part of the container that it stands on, from the
+  // moment that each of its copies appears.
+  for (const { module, showAt, box } of cargo.userData.towerBoxes ?? []) {
+    if (now >= showAt) test(module, box, 0);
   }
   return group;
 }
+
+// The cursor over each place where a click goes back to the listing: a small
+// line arrow that points down, with its tip on the pointer's place. The black line
+// below the white one keeps it clear over the white lines of the ship and the
+// water.
+const EXIT_SHAPE = '<path d="M6.25 2.5V11.5M3 8.75L6.25 12L9.5 8.75"/>';
+const EXIT_SVG =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="13" height="15" fill="none" stroke-linecap="square">' +
+  `<g stroke="#000" stroke-width="1.5">${EXIT_SHAPE}</g><g stroke="#fff" stroke-width="0.5">${EXIT_SHAPE}</g></svg>`;
+const EXIT_CURSOR = `url("data:image/svg+xml,${encodeURIComponent(EXIT_SVG)}") 6 12, pointer`;
 
 function updatePick(time) {
   // On the artwork view, the ship is one button back to the listing: with the
@@ -646,13 +725,27 @@ function updatePick(time) {
   if (focused !== null) {
     const over = pickGroup() !== null;
     highlight.setAll(over);
-    document.body.style.cursor = over ? 'pointer' : '';
+    document.body.style.cursor = EXIT_CURSOR;
     return;
   }
   highlight.setAll(false);
+  if (!pointer.inside && shipHover !== null) {
+    if (!markerHeld && time - leftAt >= LEAVE_WAIT) leaveShip();
+    return;
+  }
   const candidate = pickGroup();
-  document.body.style.cursor = candidate === null ? '' : 'pointer';
-  if (candidate === shipHover) {
+  // On the about view (the exploded ship), the open water goes back too. A drag
+  // there turns the camera, so it keeps the plain cursor.
+  const exits = candidate === null && explodeOn && !dragging;
+  document.body.style.cursor = exits ? EXIT_CURSOR : candidate === null ? '' : 'pointer';
+  if (candidate !== null && candidate === shipHover) {
+    lastOnGroup.x = pointer.x;
+    lastOnGroup.y = pointer.y;
+  }
+  const travels =
+    marker && !dragging && shipHover !== null && stubUp === shipHover &&
+    time - movedAt < TRAVEL_REST && onTheWay(pointer, lastOnGroup, marker);
+  if (candidate === shipHover || travels) {
     pickPending = shipHover;
     pickSince = time;
     return;
@@ -706,11 +799,18 @@ const VIEW_DROP = 0.08;
 // window down: the middle of the space that the text column leaves free (see
 // updateViewOffset).
 let offsetShare = 1;
+// The shift runs on the same clock and the same ease as the camera's flight,
+// so the picture stops moving when the camera does.
+let offsetGoal = 1;
+let offsetFrom = 1;
+let offsetT = 1; // 0 to 1 through the current shift
 // The time of a transition to or from an artist, in seconds. The framing
 // page sends it with each 'ship:focus', the same in both directions.
 let focusTime = 2;
 let focusCenterX = null;
 let focusCenterY = null;
+let focusWidth = 0;
+let focusHeight = 0;
 // Per second. Most of the way within the transition's time (see focusTime).
 const offsetEase = () => 3 / focusTime;
 // The listing's shift across, in pixels, as shown. It eases toward
@@ -729,10 +829,14 @@ function listShiftGoal() {
 function updateViewOffset(delta) {
   let changed = false;
   const goal = focused === null ? 1 : 0;
-  if (offsetShare !== goal) {
-    const k = 1 - Math.exp(-offsetEase() * delta);
-    offsetShare += (goal - offsetShare) * k;
-    if (Math.abs(goal - offsetShare) < 0.001) offsetShare = goal;
+  if (offsetGoal !== goal) {
+    offsetGoal = goal;
+    offsetFrom = offsetShare;
+    offsetT = 0;
+  }
+  if (offsetT < 1) {
+    offsetT = Math.min(1, offsetT + delta / focusTime);
+    offsetShare = offsetFrom + (goal - offsetFrom) * easeInOutSine(offsetT);
     changed = true;
   }
   const shiftGoal = listShiftGoal();
@@ -776,8 +880,11 @@ const flight = createFlight(camera, controls);
 // Breathing room around the ship when the main view frames a panel view.
 const VIEW_MARGIN = 1.15;
 
-// The chosen artist. A choice fires a white laser out of that artist's chunk
-// and flies the camera to look along it, so that the chunk is near the
+// The chosen artist. A choice fires a white laser, with a small circle at its
+// tip, out of that artist's chunk to the centre of the media box. There it
+// parts into an X to the corners of the box, and the frame of the box shows
+// (see updateCross). Then the framing page opens the media in the frame. The
+// choice flies the camera to look along the laser, so that the chunk is near the
 // bottom-right corner (CORNER) and the laser's end is at the centre of the
 // media box (see focusCenterX and focusCenterY). The automatic turn and the
 // drift back to the start view stop until the choice ends.
@@ -807,8 +914,6 @@ const groupShare = (group, salt) => {
   const v = Math.sin((group + 1) * 12.9898 + salt * 78.233) * 43758.5453;
   return v - Math.floor(v);
 };
-const LASER_TIME = 0.35; // seconds for the laser to reach full length
-const LASER_BACK = 0.25; // seconds to pull it back
 // The camera's distance from the laser's end on the artwork view. Close
 // enough that the fog leaves the water grid faintly in view, which it does
 // not at the orbit's largest distance.
@@ -857,26 +962,109 @@ function focusView(start, theta, tilt) {
 }
 // One pixel wide. Line2's width already follows the pixel ratio, so it is
 // not multiplied by PIXEL_SCALE here.
+// It is also the short line of a hovered chunk (see updateStub).
 const laser = createLaser(seaScene, { width: 1 });
-let focused = null;
+// The open circle at the laser's tip, only on the laser of a chosen chunk: the
+// short line has the thumbnail at its tip. No line enters the circle: the
+// laser ends at its edge, and the X starts there.
+const RING_PIXELS = 7; // radius
+const ring = createRing(seaScene);
+let ringOn = false;
 
-function focusGroup(group) {
-  if (group === focused) return;
-  if (group === null) {
-    focused = null;
-    laser.retract(LASER_BACK);
-    controls.autoRotate = true;
-    // Back to the start distance and height, from the current side.
-    const turn = new THREE.Spherical().setFromVector3(camera.position.clone().sub(controls.target));
-    const home = new THREE.Spherical(START_VIEW.radius, START_VIEW.phi, turn.theta);
-    flight.fly(new THREE.Vector3().setFromSpherical(home).add(START_TARGET), START_TARGET, focusTime);
+// The laser, the X, and the frame aim at the media box on the screen, not at a
+// place in the world. Thus they arrive early and the media opens early, while
+// the camera still flies slowly behind them. Their places in the world follow
+// the camera on every frame, AIM_DEPTH in front of it, which is nearer than
+// the ship and the water.
+const AIM_DEPTH = 6;
+const LASER_TIME = 0.8; // seconds for the laser to reach the box
+const CROSS_TIME = 0.25; // seconds for the X to reach the corners
+const CROSS_HOLD = 0.15; // seconds that the X and the frame stand before the media
+const easeOutCubic = (t) => 1 - Math.pow(1 - t, 3);
+// The corners of the box as steps right and down from its centre, in order
+// around it. An artwork with no media gets no X and no frame.
+const CORNERS = [[-1, 1], [1, 1], [1, -1], [-1, -1]];
+const cross = CORNERS.map(() => createLine(seaScene, { width: 1 }));
+const frameSides = CORNERS.map(() => createLine(seaScene, { width: 1 }));
+let frameOn = false; // true for an artwork with media
+let crossFor = 0; // seconds since the laser arrived
+let arrived = true;
+
+// The size of one screen pixel in the world, `depth` in front of the camera.
+const pixelAt = (depth) =>
+  (2 * depth * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)) / window.innerHeight;
+
+// How far `point` is in front of the camera.
+const depthOf = (point) => -point.clone().applyMatrix4(camera.matrixWorldInverse).z;
+
+// The place in the world that shows at (`x`, `y`) in viewport pixels,
+// AIM_DEPTH in front of the camera.
+function aimAt(x, y) {
+  const place = new THREE.Vector3((x / window.innerWidth) * 2 - 1, 1 - (y / window.innerHeight) * 2, 0.5);
+  place.applyMatrix4(camera.projectionMatrixInverse);
+  return place.multiplyScalar(-AIM_DEPTH / place.z).applyMatrix4(camera.matrixWorld);
+}
+const aimAtBox = (right = 0, down = 0) =>
+  aimAt(
+    (focusCenterX ?? window.innerWidth / 2) + (right * focusWidth) / 2,
+    (focusCenterY ?? window.innerHeight / 2) + (down * focusHeight) / 2,
+  );
+
+// Depths for the laser's pace on the screen (see `skew` in laser.js).
+const depthShare = (from, to) => {
+  const share = depthOf(from) / depthOf(to);
+  return share > 0 ? share : 1;
+};
+
+// Keeps the laser on the box. When it arrives, the X opens, then the frame
+// shows, and then the framing page gets 'ship:arrived' and opens the media.
+function updateCross(delta) {
+  const on = focused !== null && !laser.moving;
+  if (focused !== null) {
+    camera.updateMatrixWorld();
+    const centre = aimAtBox();
+    laser.follow(centre, depthShare(laser.tipFrom, centre));
+  }
+  crossFor = on ? crossFor + delta : 0;
+  const opened = on && frameOn ? easeOutCubic(Math.min(1, crossFor / CROSS_TIME)) : 0;
+  const stands = opened === 1;
+  if (opened > 0) {
+    const centre = aimAtBox();
+    const corners = CORNERS.map(([right, down]) => aimAtBox(right, down));
+    // The share of the way to a corner that the circle covers.
+    const edge = Math.min(1, RING_PIXELS / Math.max(1, Math.hypot(focusWidth, focusHeight) / 2));
+    cross.forEach((line, n) =>
+      line.place(centre.clone().lerp(corners[n], edge), centre.clone().lerp(corners[n], edge + (1 - edge) * opened)),
+    );
+    if (stands) frameSides.forEach((side, n) => side.place(corners[n], corners[(n + 1) % corners.length]));
+  } else {
+    for (const line of cross) line.hide();
+  }
+  if (!stands) for (const side of frameSides) side.hide();
+
+  if (arrived || !on || (frameOn && crossFor < CROSS_TIME + CROSS_HOLD)) return;
+  arrived = true;
+  if (window.parent === window) return;
+  window.parent.postMessage({ type: 'ship:arrived', group: focused }, window.location.origin);
+}
+
+function updateRing() {
+  if (!ringOn || stubUp !== null || !laser.visible) {
+    ring.hide();
     return;
   }
+  camera.updateMatrixWorld();
+  ring.place(laser.tip, pixelAt(Math.max(depthOf(laser.tip), camera.near)) * RING_PIXELS, camera);
+  laser.trim(RING_PIXELS, camera, window.innerWidth, window.innerHeight);
+}
+let focused = null;
 
+// The chunk's centre in plan, at its highest top, in the world. Null if the
+// chunk has no containers.
+function chunkTop(group) {
   const { cargo } = ship.userData;
   const { boxes, moduleGroup } = cargo.userData;
-  if (!boxes) return;
-  // The chunk's centre in plan, and its highest top, in the cargo's space.
+  if (!boxes) return null;
   let x = 0, z = 0, top = -Infinity, count = 0;
   for (let n = 0; n < moduleGroup.length; n++) {
     if (moduleGroup[n] !== group) continue;
@@ -885,10 +1073,98 @@ function focusGroup(group) {
     top = Math.max(top, boxes[n * 6 + 4]);
     count++;
   }
-  if (!count) return;
-  focused = group;
+  if (!count) return null;
   cargo.updateWorldMatrix(true, false);
-  const start = cargo.localToWorld(new THREE.Vector3(x / count, top, z / count));
+  return cargo.localToWorld(new THREE.Vector3(x / count, top, z / count));
+}
+
+// The short line of a hovered chunk. It rises from the chunk's top, straight
+// up on the screen, and the framing page draws the artist's thumbnail and
+// number at its tip (see ship-thumb.js). The framing page asks for it with
+// 'ship:stub', because only the page knows which chunks belong to an artist.
+//
+// The line stays down for most of a camera flight, where chunks pass under a still
+// pointer, and in the exploded view, where the chunks are not in their places.
+const STUB_PIXELS = 48; // the line's length on the screen
+const STUB_TIME = 0.15; // seconds to rise
+const STUB_BACK = 0.15; // seconds to go down
+const STUB_FROM = 0.7; // share of a camera flight after which it can rise
+let stubGroup = null; // the chunk that the page asked for
+let stubUp = null; // the chunk that the line stands on
+let stubStart = null;
+let tipSent = false;
+const stubAxis = new THREE.Vector3();
+
+function stubEnd() {
+  camera.updateMatrixWorld();
+  // The distance along the line of sight gives the size of one pixel there.
+  const pixel = pixelAt(depthOf(stubStart));
+  stubAxis.setFromMatrixColumn(camera.matrixWorld, 1);
+  return stubStart.clone().addScaledVector(stubAxis, pixel * STUB_PIXELS);
+}
+
+function updateStub() {
+  const allowed = focused === null && flight.progress > STUB_FROM && !explodeOn && explodeT === 0;
+  let wanted = allowed ? stubGroup : null;
+  if (wanted !== stubUp) {
+    const start = wanted === null ? null : chunkTop(wanted);
+    if (!start) wanted = null;
+    if (start) {
+      stubStart = start;
+      laser.fire(start, stubEnd(), STUB_TIME);
+    } else if (stubUp !== null && focused === null) {
+      laser.retract(STUB_BACK);
+    }
+    stubUp = wanted;
+  } else if (stubUp !== null) {
+    // The camera turns slowly, so the line keeps its place on the screen.
+    laser.follow(stubEnd());
+  }
+}
+
+// Sends the place of the line's tip, in viewport pixels, to the framing page
+// while the line stands or moves. `group` is the chunk whose thumbnail shows,
+// or null when the thumbnail must go. After a click, the tip is sent until the
+// laser is at full length, so the thumbnail can leave along the line.
+function sendTip() {
+  if (window.parent === window) return;
+  const active = laser.visible && (focused === null || laser.moving);
+  if (!active && !tipSent) return;
+  tipSent = active;
+  camera.updateMatrixWorld();
+  const at = laser.tip.clone().project(camera);
+  window.parent.postMessage(
+    {
+      type: 'ship:tip',
+      // The thumbnail opens when the line is at its full length.
+      group: active && !laser.moving ? stubUp : null,
+      rising: active && laser.moving && stubUp !== null,
+      x: ((at.x + 1) / 2) * window.innerWidth,
+      y: ((1 - at.y) / 2) * window.innerHeight,
+    },
+    window.location.origin,
+  );
+}
+
+function focusGroup(group) {
+  if (group === focused) return;
+  if (group === null) {
+    focused = null;
+    // The laser and its circle go at once, with no move back to the ship.
+    laser.clear();
+    controls.autoRotate = true;
+    // Back to the start distance and height, from the current side.
+    const turn = new THREE.Spherical().setFromVector3(camera.position.clone().sub(controls.target));
+    const home = new THREE.Spherical(START_VIEW.radius, START_VIEW.phi, turn.theta);
+    flight.fly(new THREE.Vector3().setFromSpherical(home).add(START_TARGET), START_TARGET, focusTime, easeInOutSine);
+    return;
+  }
+
+  const start = chunkTop(group);
+  if (!start) return;
+  focused = group;
+  // The hover is over: the short line becomes the laser.
+  stubGroup = null;
 
   // The outward normal of an ellipse with the hull's length and beam, at the
   // chunk: (x / a^2, z / b^2). The camera stands a quarter turn around from
@@ -901,11 +1177,14 @@ function focusGroup(group) {
   const theta = Math.atan2(back.x, back.z);
   const tilt = FOCUS_TILT_MIN + groupShare(group, 2) * (FOCUS_TILT_MAX - FOCUS_TILT_MIN);
   const view = focusView(start, theta, tilt);
-  const toEnd = view.end.clone().sub(start);
-  const length = toEnd.length();
-  laser.fire(start, toEnd.normalize(), length, LASER_TIME);
+  // The laser arrives long before the camera (see AIM_DEPTH).
+  camera.updateMatrixWorld();
+  laser.fire(start, aimAtBox(), LASER_TIME, easeInOutSine);
+  ringOn = true;
   controls.autoRotate = false;
-  flight.fly(view.position, view.end, focusTime);
+  flight.fly(view.position, view.end, focusTime, easeInOutSine);
+  crossFor = 0;
+  arrived = false;
 }
 
 // A second click on the same tile within REVERSE_WINDOW seconds of the last
@@ -939,9 +1218,10 @@ function flyToView(view) {
   flight.fly(position, center);
 }
 
-// The hovered tile drives the smear. The tile's rectangle maps to the same
-// place in the main view, inside the free space left of the tiles, and the
-// smear stays inside that area. The direction goes from the tile's centre,
+// The hovered tile drives the smear. The smear's area follows the ship on the
+// screen, above the waterline, so it stays off the open water. It is a part of
+// the ship's size (TUNE.smear.area), and it moves over the ship with the
+// tile's rectangle: at the rectangle's limit, it reaches the ship's edge. The direction goes from the tile's centre,
 // where the ship is, to the rectangle. The strength grows with the distance
 // and eases in and out. It sets the odds of a step on each frame.
 //
@@ -953,7 +1233,10 @@ let smearCount = 0;
 function updateSmear(time, delta) {
   const tile = panels.hovered();
   const index = tile ? tile.index : null;
-  if (index !== null && index !== smearTile) SMEAR.seed.value = Math.random() * 1000;
+  if (index !== null && index !== smearTile) {
+    SMEAR.seed.value = Math.random() * 1000;
+    zone.seed.value = Math.random() * 100;
+  }
   smearTile = index;
   let target = 0;
   if (tile) {
@@ -961,9 +1244,20 @@ function updateSmear(time, delta) {
     target = Math.min(1, Math.max(Math.abs(c.x), Math.abs(c.y)) / tile.limit);
     const length = c.length();
     if (length > 1e-4) SMEAR.direction.value.set(c.x / length, c.y / length);
+    const { cargo } = ship.userData;
+    cargo.updateWorldMatrix(true, false);
+    zone.matrix.value
+      .multiplyMatrices(tile.camera.projectionMatrix, tile.camera.matrixWorldInverse)
+      .multiply(cargo.matrixWorld);
+    zone.centre.value.copy(c);
+    zone.half.value = tile.scale / 2;
+    // Close up, with the camera over the ship, the ship fills the free space.
     const free = freeWidth ? freeWidth / window.innerWidth : 1;
-    SMEAR.centre.value.set(free * (0.5 + c.x), 0.5 + c.y);
-    SMEAR.half.value.set((free * tile.scale) / 2, tile.scale / 2);
+    const box = screenBox(panelBounds, camera, 0) ?? { x: free / 2, y: 0.5, halfX: free / 2, halfY: 0.5 };
+    const area = Math.min(Math.max(TUNE.smear.area, 0), 1);
+    const travel = (1 - area) / tile.limit;
+    SMEAR.centre.value.set(box.x + c.x * travel * box.halfX, box.y + c.y * travel * box.halfY);
+    SMEAR.half.value.set(box.halfX * area, box.halfY * area);
   }
   const k = 1 - Math.exp(-SMEAR_EASE * delta);
   SMEAR.strength.value += (target - SMEAR.strength.value) * k;
@@ -1142,12 +1436,18 @@ renderer.setAnimationLoop(() => {
   updateSmear(time, delta);
   highlight.update(delta);
   drop.update(delta);
-  laser.update(delta);
   // The water's fade follows the camera's distance from the ship (see
   // fadeShift in water.js), so the grid also shows from far out.
   water.userData.fadeShift.value = Math.max(0, camera.position.distanceTo(START_TARGET) - START_VIEW.radius);
   updateViewOffset(delta);
   updateExplode(delta);
+  // After the camera and its picture shift, because the laser aims at a place
+  // on the screen.
+  updateStub();
+  laser.update(delta);
+  updateCross(delta);
+  updateRing();
+  sendTip();
   lastTime = time;
   // The containers' build-up waits for the warm-up.
   const ready = warmUp(time, delta);
@@ -1177,7 +1477,7 @@ if (import.meta.hot) {
     window.removeEventListener('message', onMessage);
     highlight.dispose();
     towers.dispose();
-    laser.dispose();
+    for (const part of [laser, ring, ...cross, ...frameSides]) part.dispose();
     drop.dispose();
     panels.dispose();
     controls.dispose();

@@ -58,6 +58,9 @@ let _state;
  * - `rects`: the number of rectangles, up to 16.
  * - `size` (0 to 1): the largest rectangle, as a share of the area.
  * - `seed`: change it to move the rectangles.
+ * - `faces` (0 or 1): with 1, the smear works on faces of the cargo and not on
+ *   the rectangles. The faces are the pixels where the green channel of
+ *   `marks`, the scene pass's output, is above 1 (see zone.js).
  * - `clearBlack` (0 or 1): with 1, black pixels in the moved copy are
  *   transparent. The current frame shows through them, so only the bright
  *   pixels leave trails.
@@ -74,13 +77,15 @@ export function createSmearParams() {
     size: uniform(0.5),
     seed: uniform(0),
     clearBlack: uniform(0),
+    faces: uniform(0),
   };
 }
 
 class SmearNode extends TempNode {
-  constructor(textureNode, params) {
+  constructor(textureNode, params, marks) {
     super('vec4');
     this.textureNode = textureNode;
+    this.marks = marks;
     this.params = params;
     this._outRT = new RenderTarget(1, 1, { depthBuffer: false });
     this._oldRT = new RenderTarget(1, 1, { depthBuffer: false });
@@ -116,7 +121,7 @@ class SmearNode extends TempNode {
   }
 
   setup(builder) {
-    const { textureNode, params } = this;
+    const { textureNode, params, marks } = this;
     const old = this._oldNode;
     old.uvNode = textureNode.uvNode || uv();
 
@@ -145,6 +150,8 @@ class SmearNode extends TempNode {
         inside = max(inside, inRect.mul(used));
       }
 
+      inside = mix(inside, step(float(1.5), marks.sample(p).g), params.faces);
+
       // On a frame without a pulse, the rectangles hold the last frame, so
       // the smear stays but does not grow.
       const shift = params.direction.mul(this._texel).mul(params.step.mul(params.pulse));
@@ -172,4 +179,4 @@ class SmearNode extends TempNode {
   }
 }
 
-export const smear = (node, params) => new SmearNode(convertToTexture(node), params);
+export const smear = (node, params, marks) => new SmearNode(convertToTexture(node), params, marks);

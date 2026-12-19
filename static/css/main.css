@@ -549,6 +549,48 @@ code, pre, kbd, samp {
   object-fit: contain;
 }
 
+/* The marker over a hovered chunk of the ship (see ship-thumb.js): the
+   artist's thumbnail, with the entry's number and the artist's name on a
+   white tag under it. The tag sits on the tip of the line that rises from the
+   chunk. An artist with no thumbnail gets the tag alone. The marker lies in
+   front of the listing, so the menu text does not run over the picture. It
+   takes clicks while the pointer's hover came from the ship. For a hover on a
+   name it ignores the pointer, so the names under it still work. */
+.ship-thumb {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  pointer-events: none;
+}
+
+.ship-thumb.is-clickable {
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.ship-thumb canvas {
+  height: 8rem;
+  width: auto;
+  max-width: none;
+  border: 0.5px solid var(--white);
+}
+
+.ship-thumb-label {
+  white-space: nowrap;
+  padding: 0 var(--pad-x);
+  color: var(--black);
+  background: var(--white);
+}
+
+.ship-thumb[hidden],
+.ship-thumb canvas[hidden] {
+  display: none;
+}
+
 /* The loader on a first load (see page-nav.js), where the first row of the
    listing goes, in capitals like the other small labels. */
 .toc-loading {
@@ -696,6 +738,13 @@ code, pre, kbd, samp {
   text-decoration: none;
 }
 
+/* The entry's number, the same as on the tag over its chunk of the ship (see
+   ship-thumb.js). Gray at rest, black on the white hover row. */
+.toc-num {
+  flex: 0 0 auto;
+  color: var(--neutral-gray);
+}
+
 .toc-name {
   flex: 0 0 auto;
   color: var(--peach-red);
@@ -738,6 +787,7 @@ code, pre, kbd, samp {
    dark ground behind the name and the title keeps their letters readable
    over a bright smear. It covers only the text, not the leader, so the ship
    still shows between the name and the title. */
+.toc-ship .toc-num,
 .toc-ship .toc-name,
 .toc-ship .toc-work {
   background: rgba(17, 19, 20, 0.8);
@@ -751,8 +801,10 @@ code, pre, kbd, samp {
 /* The hover row is white, so the dark text ground goes away on hover.
    .is-ship-hover is the same look, for a name whose containers are under the
    pointer on the ship (see ship-highlight.js). */
+.toc-link:hover .toc-num,
 .toc-link:hover .toc-name,
 .toc-link:hover .toc-work,
+.toc-link.is-ship-hover .toc-num,
 .toc-link.is-ship-hover .toc-name,
 .toc-link.is-ship-hover .toc-work {
   color: var(--black);

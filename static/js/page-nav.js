@@ -71,8 +71,8 @@
   setColumnEdge();
   window.addEventListener('resize', setColumnEdge);
 
-  // The laser's end goes to the centre of the media box (see mediaBox), so
-  // the media sits on it. The box is the same for every artist, with or
+  // The camera looks at the centre of the media box (see mediaBox), and the
+  // ship's laser goes there and parts into an X. The box is the same for every artist, with or
   // without media.
   // On the about view, the ship centres itself in the free space right of the
   // text column (see viewCenterX in ship/src/main.js). Elsewhere, null gives
@@ -90,7 +90,13 @@
     if (!frame || !frame.contentWindow) return;
     var box = mediaBox();
     frame.contentWindow.postMessage(
-      { type: 'ship:focusCenter', x: box.left + box.width / 2, y: box.top + box.height / 2 },
+      {
+        type: 'ship:focusCenter',
+        x: box.left + box.width / 2,
+        y: box.top + box.height / 2,
+        width: box.width,
+        height: box.height,
+      },
       window.location.origin
     );
   }
@@ -106,16 +112,46 @@
   // The video embed, or else the poster, centred on the laser's end: the
   // centre of the free space across, and the middle of the window down. The
   // embed is made when the media shows and removed when it goes, so a video
-  // stops. It comes in after the camera's flight, in MEDIA_STEPS chunks from
-  // the top, and goes in the same chunks from the bottom.
+  // stops. It comes in at the end of the camera's flight, in MEDIA_STEPS chunks
+  // from the top, and goes in the same chunks from the bottom.
+  //
+  // The ship draws an X and a frame in its place first (see updateCross in
+  // ship/src/main.js).
   var media = document.querySelector('.artwork-media');
   var MEDIA_SHARE = 0.75; // of the free width
   var MEDIA_MAX = 1200; // pixels wide at most
   var MEDIA_HEIGHT = 0.75; // of the window height, at most
-  var MEDIA_DELAY = 1200; // milliseconds, about one camera flight
   var MEDIA_STEPS = 8;
   var MEDIA_STEP = 30; // milliseconds per chunk
   var mediaTimers = [];
+  // The media and the pager come in when the ship says that its X and
+  // its frame are in place ('ship:arrived'). If no word comes from the ship,
+  // they come in anyway, ARRIVE_LIMIT after the end of the transition.
+  var ARRIVE_LIMIT = 1500; // milliseconds
+  var arrivedGroup = null; // the chunk that the laser last arrived from
+  var onArrival = null;
+  var arrivalTimer = null;
+
+  function cancelArrival() {
+    clearTimeout(arrivalTimer);
+    onArrival = null;
+  }
+
+  function arrive() {
+    var done = onArrival;
+    cancelArrival();
+    if (done) done();
+  }
+
+  function showAtArrival(article, group) {
+    cancelArrival();
+    onArrival = function () {
+      showMedia(article, 0);
+      showPager(0);
+    };
+    if (arrivedGroup === group) arrive();
+    else arrivalTimer = setTimeout(arrive, transitionTime() + ARRIVE_LIMIT);
+  }
 
   // Where the media goes, in viewport pixels at the top of the page: centred
   // across in the free space, with its top level with the work title in the
@@ -227,6 +263,10 @@
     mediaTimers = [];
   }
 
+  function hasMedia(article) {
+    return Boolean(article && (article.dataset.video || article.dataset.poster));
+  }
+
   function showMedia(article, delay) {
     if (!media) return;
     clearMedia();
@@ -286,36 +326,38 @@
 
   // Fires the laser from the artist's chunk and flies the camera out along
   // it, or with null, flies back (see focusGroup in ship/src/main.js). The
-  // flight takes the whole transition time, so the camera ends last.
-  function focusGroup(group) {
+  // flight takes the whole of transitionTime.
+  function focusGroup(group, article) {
     if (!frame || !frame.contentWindow) return;
+    arrivedGroup = null;
     // The centre goes first, so the ship has it when it plans the view.
     if (group !== null) sendFocusCenter();
     frame.contentWindow.postMessage(
-      { type: 'ship:focus', group: group, duration: transitionTime() / 1000 },
+      { type: 'ship:focus', group: group, duration: transitionTime() / 1000, frame: hasMedia(article) },
       window.location.origin
     );
   }
 
-  // One time for the transitions to and from an artist, in milliseconds: the
-  // longer of the two, plus CAMERA_LAST, times CAMERA_SLOW. Each direction's steps are timed
-  // from the layout, so the camera, which takes the whole time, always ends
-  // last, and both directions take the same time.
+  // The time of the camera's flight to and from an artist, in milliseconds,
+  // the same in both directions: the longer of the page's own two sequences,
+  // plus CAMERA_LAST, times CAMERA_PACE. The page's steps are timed from the
+  // layout.
   // - To an artist: the rows close, then the text's lines in the window come
-  //   in; the media comes in after MEDIA_DELAY.
+  //   in. The time is never shorter than SHORTEST.
   // - Back: the text's lines in the window go, then the rows open.
   var CAMERA_LAST = 300;
-  // Stretches the whole time, so the camera moves more slowly still. The
-  // page's own steps keep their pace, so they end well before the camera.
-  var CAMERA_SLOW = 1.4;
+  var SHORTEST = 1470; // milliseconds, before CAMERA_LAST and CAMERA_PACE
+  // Less is faster. The camera swings slowly on purpose. The laser and the media
+  // do not wait for it (see AIM_DEPTH in ship/src/main.js).
+  var CAMERA_PACE = 1.4;
   function transitionTime() {
     var rows = screenRows().length * ROW_DELAY;
     var line = parseFloat(getComputedStyle(list).lineHeight) || 16.5;
     var top = list.getBoundingClientRect().top;
     var lines = Math.max(0, Math.ceil((window.innerHeight - top) / line));
-    var to = Math.max(rows + lines * INFO_IN, MEDIA_DELAY + (MEDIA_STEPS + 1) * MEDIA_STEP);
+    var to = Math.max(rows + lines * INFO_IN, SHORTEST);
     var back = lines * INFO_OUT + rows;
-    return (Math.max(to, back) + CAMERA_LAST) * CAMERA_SLOW;
+    return (Math.max(to, back) + CAMERA_LAST) * CAMERA_PACE;
   }
 
   // The entries, grouped by their row on the screen. The listing fills its
@@ -532,10 +574,7 @@
     if (push) history.pushState({ artist: link.getAttribute('href') }, '', link.getAttribute('href'));
     var article = articleFor(link);
     setPager(link);
-    showPager(MEDIA_DELAY);
     hideMedia();
-    // The media waits for the camera to reach the new view.
-    mediaTimers.push(setTimeout(function () { showMedia(article, 0); }, MEDIA_DELAY));
     list.classList.remove('is-about');
     if (state === 'about') {
       state = 'artist';
@@ -553,7 +592,8 @@
     // ship-highlight.js reads this to go back to this artist's light.
     list.dataset.selected = link.dataset.index;
     lightGroup(Number(link.dataset.index));
-    focusGroup(Number(link.dataset.index));
+    focusGroup(Number(link.dataset.index), article);
+    showAtArrival(article, Number(link.dataset.index));
   }
 
   // The about text in the text panel, in the same frame as an artwork, but
@@ -564,6 +604,7 @@
     if (state === 'about' || !aboutArticle) return;
     document.title = 'About — ' + HOME_TITLE.replace(/^.*—\s*/, '');
     if (push) history.pushState({ about: true }, '', '/about/');
+    cancelArrival();
     hideMedia();
     hidePager();
     delete list.dataset.selected;
@@ -598,6 +639,7 @@
     if (push) history.pushState({}, '', '/');
     // The text goes first, then the listing opens in its place.
     state = 'list';
+    cancelArrival();
     hideMedia();
     hidePager();
     stepShade(false);
@@ -625,6 +667,34 @@
       if (state !== 'list') openHome(true);
     });
   }
+
+  // Escape goes back to the listing. An Escape that is for the video does not:
+  // - With the focus in the video, the key goes to the video's own page and
+  //   never comes here.
+  // - An Escape that leaves full screen can come here, just before or just
+  //   after the change, so it does not count for FULLSCREEN_WAIT after it.
+  var FULLSCREEN_WAIT = 800; // milliseconds
+  var fullscreenLeft = -Infinity;
+
+  function onFullscreen() {
+    if (!document.fullscreenElement && !document.webkitFullscreenElement) fullscreenLeft = performance.now();
+  }
+  document.addEventListener('fullscreenchange', onFullscreen);
+  document.addEventListener('webkitfullscreenchange', onFullscreen);
+
+  function escapeHome() {
+    if (state === 'list') return;
+    if (document.fullscreenElement || document.webkitFullscreenElement) return;
+    if (performance.now() - fullscreenLeft < FULLSCREEN_WAIT) return;
+    if (media && media.contains(document.activeElement)) return;
+    openHome(true);
+  }
+
+  document.addEventListener('keydown', function (event) {
+    if (event.key !== 'Escape' || event.repeat || event.defaultPrevented || event.isComposing) return;
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    escapeHome();
+  });
 
   // On the listing URL, the listing opens the same way as on the way back
   // from an artist: the rows start hidden and come in one at a time from the
@@ -683,10 +753,9 @@
     if (state === 'artist' && shownInfo) {
       stepShade(true);
       revealInfo(shownInfo, INTRO_PAUSE);
-      showMedia(shownInfo, INTRO_PAUSE + MEDIA_DELAY);
       var current = list.querySelector('.toc-link[data-index="' + list.dataset.selected + '"]');
       setPager(current);
-      showPager(INTRO_PAUSE + MEDIA_DELAY);
+      showAtArrival(shownInfo, Number(list.dataset.selected));
     }
     // On the about URL, only the text comes in.
     if (state === 'about' && shownInfo) {
@@ -705,7 +774,12 @@
     if (!event.data) return;
     if (event.data.type === 'ship:ready' && list.dataset.selected !== undefined) {
       lightGroup(Number(list.dataset.selected));
-      focusGroup(Number(list.dataset.selected));
+      focusGroup(Number(list.dataset.selected), shownInfo);
+    }
+    if (event.data.type === 'ship:arrived') {
+      arrivedGroup = event.data.group;
+      if (list.dataset.selected === String(arrivedGroup)) arrive();
+      return;
     }
     // An artist URL and the about URL start with the tiles hidden. The about
     // URL also starts with the ship in the space right of the text.
@@ -717,8 +791,12 @@
       window.scrollBy(0, event.data.dy);
       return;
     }
-    // On the artwork view, a click on the ship goes back to the listing, the
+    // A click on the ship or on the open water goes back to the listing, the
     // same as a click on the site name.
+    if (event.data.type === 'ship:escape') {
+      escapeHome();
+      return;
+    }
     if (event.data.type === 'ship:home') {
       if (state !== 'list') openHome(true);
       return;

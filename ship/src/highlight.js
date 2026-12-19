@@ -3,6 +3,7 @@ import { abs, attribute, float, positionLocal, select, uniform, vec3 } from 'thr
 import { withoutWindows } from './detail.js';
 import { clock, shownNode } from './visibility.js';
 import { exploded } from './explode.js';
+import { cargoMark } from './zone.js';
 
 const FADE = 0.12; // seconds for a highlight to come up or go down
 
@@ -96,8 +97,9 @@ export function createHighlight() {
     .or(all.greaterThan(0.5))
     .and(clock.greaterThanEqual(attribute('litAt', 'float')));
   // Green marks every cargo pixel, so the compositor can tell cargo edges
-  // from hull edges (see compose's cargoColor).
-  material.colorNode = vec3(select(lit, strength, float(0)), 1, 0);
+  // from hull edges (see compose's cargoColor). It also marks the faces that
+  // the smear works on (see zone.js).
+  material.colorNode = vec3(select(lit, strength, float(0)), cargoMark(), 0);
   // Which containers are in view, and when they change, comes from
   // visibility.js.
   material.positionNode = withoutWindows(select(shownNode(), exploded(positionLocal), vec3(0, 0, 0)));

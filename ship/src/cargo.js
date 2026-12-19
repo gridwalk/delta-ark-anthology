@@ -1051,7 +1051,9 @@ export function buildDrop(cargo, group, kept = null, rand = Math.random) {
  *   its copy appears, and `group`, so the tower can light with its chunk.
  *
  * The cells of each new tower are marked in cargo.userData.solid, so later
- * towers do not grow into it. Returns null if no tower was built.
+ * towers do not grow into it. Each copy also adds { module, showAt, box } to
+ * cargo.userData.towerBoxes, with the box in the same form as userData.boxes,
+ * so the pointer pick finds the towers. Returns null if no tower was built.
  */
 export function buildTowers(cargo, group, origin, litAt, { odds, rate, rand = Math.random }) {
   const { modules, moduleGroup, moduleRanges, basePositions } = cargo.userData;
@@ -1096,9 +1098,11 @@ export function buildTowers(cargo, group, origin, litAt, { odds, rate, rand = Ma
   const groups = [];
   const showAt = [];
   const explodes = [];
+  const mids = [];
   const indices = [];
   // A tower moves with its module in the exploded view.
   const explode = cargo.userData.explode;
+  const towerBoxes = (cargo.userData.towerBoxes ??= []);
 
   const pushCopy = (n, bottom, layers, scale, time) => {
     const m = modules[n];
@@ -1122,6 +1126,7 @@ export function buildTowers(cargo, group, origin, litAt, { odds, rate, rand = Ma
       groups.push(group);
       showAt.push(time);
       explodes.push(explode[n * 3], explode[n * 3 + 1], explode[n * 3 + 2]);
+      mids.push(cx, y0 + (layers * LAYER_H) / 2, cz);
     }
     for (let x = indexStart; x < indexStart + indexCount; x++) {
       indices.push(baseIndices[x] - start + copyStart);
@@ -1158,7 +1163,21 @@ export function buildTowers(cargo, group, origin, litAt, { odds, rate, rand = Ma
       const layers = m.h * scale;
       if (bottom + layers > TOWER_TOP) break;
       // A copy appears once the growth has reached its top.
-      pushCopy(n, bottom, layers, scale, start + (bottom + layers - (m.y + m.h)) / rate);
+      const time = start + (bottom + layers - (m.y + m.h)) / rate;
+      pushCopy(n, bottom, layers, scale, time);
+      // The copy's box, for the pointer pick.
+      const cx = cellX(m.i) + (m.fw * CELL) / 2;
+      const cz = cellZ(m.k) + (m.fd * CELL) / 2;
+      const halfX = (m.fw * CELL * scale) / 2;
+      const halfZ = (m.fd * CELL * scale) / 2;
+      towerBoxes.push({
+        module: n,
+        showAt: time,
+        box: [
+          cx - halfX, DEPTH + bottom * LAYER_H, cz - halfZ,
+          cx + halfX, DEPTH + (bottom + layers) * LAYER_H, cz + halfZ,
+        ],
+      });
       bottom += layers;
     }
     for (let a = m.i; a < m.i + m.fw; a++) {
@@ -1177,6 +1196,7 @@ export function buildTowers(cargo, group, origin, litAt, { odds, rate, rand = Ma
   geometry.setAttribute('group', new THREE.Float32BufferAttribute(groups, 1));
   geometry.setAttribute('showAt', new THREE.Float32BufferAttribute(showAt, 1));
   geometry.setAttribute('explode', new THREE.Float32BufferAttribute(explodes, 3));
+  geometry.setAttribute('mid', new THREE.Float32BufferAttribute(mids, 3));
   geometry.setIndex(indices);
   geometry.userData.towers = built;
   return geometry;
@@ -1724,6 +1744,8 @@ export function createCargo(material, seed = defaultSeed(), groups = defaultGrou
   // `explode` attribute.
   const explode = new Float32Array(modules.length * 3);
   const vertexExplode = new Float32Array(target.positions.length);
+  // The centre of each vertex's module, for the smear's faces (see zone.js).
+  const vertexMid = new Float32Array(target.positions.length);
   modules.forEach((m, n) => {
     explode[n * 3] = (m.i - NX / 2) * EXPLODE_STEP;
     explode[n * 3 + 1] = m.y * EXPLODE_RISE + EXPLODE_LIFT;
@@ -1733,10 +1755,14 @@ export function createCargo(material, seed = defaultSeed(), groups = defaultGrou
       vertexExplode[v * 3] = explode[n * 3];
       vertexExplode[v * 3 + 1] = explode[n * 3 + 1];
       vertexExplode[v * 3 + 2] = explode[n * 3 + 2];
+      vertexMid[v * 3] = cellX(m.i + m.fw / 2);
+      vertexMid[v * 3 + 1] = DEPTH + (m.y + m.h / 2) * LAYER_H;
+      vertexMid[v * 3 + 2] = cellZ(m.k + m.fd / 2);
     }
   });
   mesh.userData.explode = explode;
   mesh.geometry.setAttribute('explode', new THREE.Float32BufferAttribute(vertexExplode, 3));
+  mesh.geometry.setAttribute('mid', new THREE.Float32BufferAttribute(vertexMid, 3));
   // The time at which each vertex's module lights, for the fan-out of the
   // highlight (see startFan in highlight.js). 0 lights at once.
   mesh.geometry.setAttribute(

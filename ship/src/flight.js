@@ -2,7 +2,10 @@ import { MathUtils, Spherical, Vector3 } from 'three/webgpu';
 
 const DURATION = 1.2; // seconds for one flight
 
-const easeInOutCubic = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+export const easeInOutCubic = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+
+// Softer in the middle: its top speed is about half that of the cubic ease.
+export const easeInOutSine = (t) => (1 - Math.cos(Math.PI * t)) / 2;
 
 /**
  * Camera flights that take over from the orbit controls and hand back after.
@@ -18,8 +21,11 @@ export function createFlight(camera, controls) {
     new Spherical().setFromVector3(position.clone().sub(target));
 
   return {
+    /** How far the current flight is, 0 to 1. 1 when there is none. */
+    get progress() { return flight ? flight.t : 1; },
+
     /** Flies to `position`, looking at `target`, over `duration` seconds. */
-    fly(position, target, duration = DURATION) {
+    fly(position, target, duration = DURATION, ease = easeInOutCubic) {
       const fromTarget = controls.target.clone();
       const from = offsetOf(camera.position, fromTarget);
       const to = offsetOf(position, target);
@@ -31,7 +37,7 @@ export function createFlight(camera, controls) {
       if (turn > Math.PI) turn -= 2 * Math.PI;
       if (turn < -Math.PI) turn += 2 * Math.PI;
 
-      flight = { fromTarget, toTarget: target.clone(), from, to, turn, t: 0, duration };
+      flight = { fromTarget, toTarget: target.clone(), from, to, turn, t: 0, duration, ease };
       controls.enabled = false;
     },
 
@@ -40,7 +46,7 @@ export function createFlight(camera, controls) {
       if (!flight) return false;
 
       flight.t = Math.min(1, flight.t + delta / flight.duration);
-      const e = easeInOutCubic(flight.t);
+      const e = flight.ease(flight.t);
       const { from, to } = flight;
 
       const target = new Vector3().lerpVectors(flight.fromTarget, flight.toTarget, e);
