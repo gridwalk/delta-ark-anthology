@@ -1,7 +1,6 @@
-// Shows an artist's thumbnail, number, and name over that artist's chunk while
-// the pointer is on the chunk or on the artist's name in the listing. The
-// number is the one before the name in the listing. An artist with no thumbnail
-// gets the number and the name alone.
+// Shows an artist's thumbnail and name over that artist's chunk while the
+// pointer is on the chunk or on the artist's name in the listing. An artist
+// with no thumbnail gets the name alone.
 //
 // The ship draws a short line up from the chunk and sends the place of its
 // tip (see updateStub and sendTip in ship/src/main.js). The thumbnail stands
@@ -143,8 +142,7 @@
     picture.hidden = !icon;
     // The shape stays the same at every step, also where the pixels round.
     if (icon) picture.style.aspectRatio = icon.getAttribute('width') + ' / ' + icon.getAttribute('height');
-    label.textContent =
-      link.querySelector('.toc-num').textContent + ' ' + link.querySelector('.toc-name').textContent;
+    label.textContent = link.querySelector('.toc-name').textContent;
     reset();
   }
 

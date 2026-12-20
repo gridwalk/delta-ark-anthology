@@ -689,8 +689,7 @@ code, pre, kbd, samp {
 }
 
 /* The marker over a hovered chunk of the ship (see ship-thumb.js): the
-   artist's thumbnail, with the entry's number and the artist's name on a
-   white tag under it. The tag sits on the tip of the line that rises from the
+   artist's thumbnail, with the artist's name on a white tag under it. The tag sits on the tip of the line that rises from the
    chunk. An artist with no thumbnail gets the tag alone. The marker lies in
    front of the listing, so the menu text does not run over the picture. It
    takes clicks while the pointer's hover came from the ship. For a hover on a
@@ -975,8 +974,7 @@ code, pre, kbd, samp {
   text-decoration: none;
 }
 
-/* The entry's number, the same as on the tag over its chunk of the ship (see
-   ship-thumb.js). Gray at rest, black on the white hover row. */
+/* The entry's number. Gray at rest, black on the white hover row. */
 .toc-num {
   flex: 0 0 auto;
   color: var(--neutral-gray);
