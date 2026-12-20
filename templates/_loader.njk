@@ -64,7 +64,7 @@
   var STEADY = 0.6;       // the share of the line at the steady pace
   var SLOWER = 1.3;       // each later step is this much longer
   var DRAW = 90;          // the longest time that one line takes to draw
-  var DOT_CLICK = 0.025;  // the loudest click at a dot
+  var QUIET = 0.02;       // the quiet click: here, for a hover, and for the laser's frame
   var DOT_GAP = 45;       // milliseconds: dots that come faster are mostly soft
   var DOT_SOFT = 0.08;    // the volume of a soft click, as a share
 
@@ -308,7 +308,7 @@
       source.start(at || 0);
       return source;
     };
-    window.uiAudio = { ctx: ctx, click: click };
+    window.uiAudio = { ctx: ctx, click: click, quiet: QUIET };
 
     // Sets a click for every dot that the line has still to hit. It runs again
     // when the plan changes, and when the browser turns audio on.
@@ -340,7 +340,7 @@
           // An uneven gap to the next loud one, so there is no steady pitch.
           loud = hit + (plan.gone === Infinity ? 0 : Math.random() * DOT_GAP * 0.6);
         }
-        dotClicks.push({ dot: dot, at: at, source: click(DOT_CLICK * share, at) });
+        dotClicks.push({ dot: dot, at: at, source: click(QUIET * share, at) });
       });
     };
     ctx.addEventListener('statechange', setDotClicks);

@@ -13,8 +13,8 @@
 //
 // page-nav.js calls uiClick() when it opens or closes a page.
 (function () {
-  var HOVER = 0.045;     // the volume of a hover
-  var PRESS = 0.09;      // the volume of a click
+  var LOUD = 0.09;       // the volume of a click. The rest is quiet (see _loader.njk)
+  var CORNER_STEP = 0.06; // seconds between the clicks of the laser's frame
   var LATE = 200;        // milliseconds after which a blocked click is dropped
   var GAP = 35;          // the shortest time between two hovers, in milliseconds
 
@@ -22,10 +22,26 @@
   if (!window.uiAudio) return;
   var ctx = window.uiAudio.ctx;
   var sound = window.uiAudio.click;
+  var QUIET = window.uiAudio.quiet;
 
   var blocked = -Infinity; // the time of the last click that the browser blocked
+  // The laser's dot opens to the four corners: four fast clicks. They are set
+  // on the audio clock, so they keep an even pace. A step to another page stops
+  // them.
+  var corners = [];
+  function stopCorners() {
+    corners.forEach(function (source) { source.stop(); });
+    corners = [];
+  }
+  function playCorners() {
+    stopCorners();
+    if (ctx.state !== 'running') return;
+    for (var n = 0; n < 4; n++) corners.push(sound(QUIET, ctx.currentTime + n * CORNER_STEP));
+  }
+
   window.uiClick = function () {
-    if (ctx.state === 'running') sound(PRESS);
+    stopCorners();
+    if (ctx.state === 'running') sound(LOUD);
     else blocked = performance.now();
   };
 
@@ -36,13 +52,13 @@
     if (ctx.state !== 'running' || now - lastHover < GAP) return;
     if (active && active.closest('.artwork-media')) return;
     lastHover = now;
-    sound(HOVER);
+    sound(QUIET);
   }
 
   function unlock() {
     if (ctx.state === 'running') return;
     ctx.resume().then(function () {
-      if (performance.now() - blocked < LATE) sound(PRESS);
+      if (performance.now() - blocked < LATE) sound(LOUD);
       blocked = -Infinity;
     }).catch(function () {});
   }
@@ -61,7 +77,7 @@
   }
 
   document.querySelectorAll(
-    '.toc-link, .title-box-home, .title-box-about, .artwork-pager a, .ship-panel'
+    '.toc-link, .title-box-home, .title-box-about, .artwork-pager a, .ship-panel, .work-actions a, .work-actions button'
   ).forEach(function (element) {
     element.addEventListener('mouseenter', hover);
   });
@@ -69,10 +85,17 @@
     tile.addEventListener('click', function () { window.uiClick(); });
   });
 
+  // This button comes and goes with its work.
+  document.addEventListener('mouseover', function (event) {
+    var button = event.target.closest('.back-to-top');
+    if (button && !button.contains(event.relatedTarget)) hover();
+  });
+
   // The pointer is on an artist's containers on the ship.
   var shipGroup = null;
   window.addEventListener('message', function (event) {
     if (!frame || event.source !== frame.contentWindow || event.origin !== window.location.origin) return;
+    if (event.data && event.data.type === 'ship:cross') playCorners();
     if (!event.data || event.data.type !== 'ship:hover') return;
     var group = Number.isInteger(event.data.group) ? event.data.group : null;
     if (group !== null && group !== shipGroup) hover();
