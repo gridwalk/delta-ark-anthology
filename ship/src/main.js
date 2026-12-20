@@ -188,7 +188,7 @@ controls.addEventListener('start', () => {
 });
 controls.addEventListener('end', () => {
   dragging = false;
-  holdUntil = performance.now() / 1000 + TUNE.camera.hold;
+  holdUntil = clock.value + TUNE.camera.hold;
 });
 controls.autoRotateSpeed = TUNE.camera.spin;
 
@@ -381,6 +381,12 @@ function onMessage(event) {
   // { type: 'ship:tune', dither: {...}, fog: {...} } sets the TUNE values.
   // { type: 'ship:explode', on } opens or closes the exploded view of the
   // cargo, for the about page (see explode.js and updateExplode).
+  // { type: 'ship:hello' } asks for 'ship:ready' again, for a page that began
+  // to listen after the ship was up.
+  if (event.data?.type === 'ship:hello') {
+    sendReady();
+    return;
+  }
   if (event.data?.type === 'ship:begin') {
     warm.begun = true;
     return;
@@ -432,7 +438,7 @@ function onMessage(event) {
   if (event.data?.type === 'ship:marker') {
     marker = event.data.box ?? null;
     // The pointer left the thumbnail: the wait for its next place starts now.
-    if (markerHeld && !event.data.held) leftAt = performance.now() / 1000;
+    if (markerHeld && !event.data.held) leftAt = clock.value;
     markerHeld = Boolean(event.data.held);
     return;
   }
@@ -564,8 +570,8 @@ const TRAVEL_REST = 0.25; // seconds
 const LEAVE_WAIT = 0.1; // seconds for the page to say where the pointer went
 let marker = null;
 let markerHeld = false;
-let leftAt = 0;
-let movedAt = 0;
+let leftAt = -Infinity;
+let movedAt = -Infinity;
 const lastOnGroup = { x: 0, y: 0 }; // the pointer's last place on the chunk
 let pickPending = null;
 let pickSince = 0;
@@ -574,7 +580,7 @@ window.addEventListener('pointermove', (event) => {
   pointer.x = event.clientX;
   pointer.y = event.clientY;
   pointer.inside = true;
-  movedAt = performance.now() / 1000;
+  movedAt = clock.value;
 });
 
 // On the artwork view (an artist is chosen), the orbit controls are off: no
@@ -646,7 +652,7 @@ document.documentElement.addEventListener('mouseleave', () => {
   pointer.inside = false;
   document.body.style.cursor = '';
   highlight.setAll(false);
-  leftAt = performance.now() / 1000;
+  leftAt = clock.value;
   if (shipHover === null || (marker && stubUp === shipHover)) return;
   leaveShip();
 });
@@ -771,10 +777,12 @@ function updatePick(time) {
 }
 
 // Tells the framing page the ship is running, so it can send its panel frames.
-if (window.parent !== window) {
+function sendReady() {
+  if (window.parent === window) return;
   // The TUNE values go with it, so a tuning panel can start from them.
   window.parent.postMessage({ type: 'ship:ready', tune: TUNE }, window.location.origin);
 }
+sendReady();
 
 // Dev handle for reading or setting the view live, without a reload.
 if (import.meta.env.DEV) {
@@ -1221,7 +1229,7 @@ const lastViewClick = { index: null, time: -Infinity, reversed: false };
 function viewForClick(index) {
   const view = VIEWS[index];
   if (!view) return null;
-  const now = performance.now() / 1000;
+  const now = clock.value;
   const again = lastViewClick.index === index && now - lastViewClick.time < REVERSE_WINDOW;
   lastViewClick.reversed = again ? !lastViewClick.reversed : false;
   lastViewClick.index = index;
@@ -1438,11 +1446,18 @@ function warmUp(time, delta) {
   return true;
 }
 
+// The ship's own clock, clock.value, drives every motion. A hidden tab draws
+// no frames, so one step never counts for more than MAX_STEP: the ship goes on
+// from where it was, and does not catch up with the time away.
+const MAX_STEP = 0.1; // seconds
 let lastTime = null;
 renderer.setAnimationLoop(() => {
-  const time = performance.now() / 1000;
-  const delta = lastTime === null ? 0 : time - lastTime;
-  if (lastTime !== null) recordFrame(delta * 1000);
+  const now = performance.now() / 1000;
+  const gap = lastTime === null ? 0 : now - lastTime;
+  if (lastTime !== null) recordFrame(gap * 1000);
+  lastTime = now;
+  const delta = Math.min(gap, MAX_STEP);
+  const time = clock.value + delta;
 
   // A flight owns the camera while it runs; the orbit controls take over after.
   // With the delta, the auto-rotation speed does not depend on the frame
@@ -1476,9 +1491,8 @@ renderer.setAnimationLoop(() => {
   updateCross(delta);
   updateRing();
   sendTip();
-  lastTime = time;
   // The containers' build-up waits for the warm-up and for the page.
-  const ready = warmUp(time, delta);
+  const ready = warmUp(now, gap);
   if (ready && warm.begun && fill.update(time)) {
     crawl ??= createCrawl(view, ship.userData.cargo);
     crawl.update(time);

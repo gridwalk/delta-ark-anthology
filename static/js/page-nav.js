@@ -786,11 +786,21 @@
       showAtArrival(shownInfo, Number(list.dataset.selected));
     }
     // On the about URL, only the text comes in.
+  // The ship can be up before these scripts listen, as when it comes from the
+  // cache. Its 'ship:ready' is then lost, so ask for it again.
+  var heardReady = false;
+  document.addEventListener('DOMContentLoaded', function () {
+    setTimeout(function () {
+      if (!heardReady && frame) frame.contentWindow.postMessage({ type: 'ship:hello' }, window.location.origin);
+    }, 0);
+  });
+
     if (state === 'about' && shownInfo) {
       stepShade(true);
       revealInfo(shownInfo, INTRO_PAUSE);
     }
     if (state === 'list') {
+    if (event.data.type === 'ship:ready') heardReady = true;
       timers.push(setTimeout(function () { step(screenRows(), false); }, INTRO_PAUSE));
     }
   });
