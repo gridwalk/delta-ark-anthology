@@ -1,0 +1,18 @@
+{# The tags for a link preview (Open Graph), from `meta` in build.js. A page
+   with no `meta` is unlisted and gets none. X reads the same tags, so it only
+   needs the kind of card. There is no canonical link, because page-nav.js
+   changes the address without a new page, and a phone would then share the
+   address of the first page. #}
+  <meta name="description" content="{{ meta.description }}">
+  <meta property="og:site_name" content="Runtime Season">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:type" content="{{ meta.type }}">
+  <meta property="og:title" content="{{ meta.title }}">
+  <meta property="og:description" content="{{ meta.description }}">
+  <meta property="og:url" content="{{ meta.url }}">
+  <meta property="og:image" content="{{ meta.image.url }}">
+  <meta property="og:image:type" content="image/jpeg">
+  <meta property="og:image:width" content="{{ meta.image.width }}">
+  <meta property="og:image:height" content="{{ meta.image.height }}">
+  <meta property="og:image:alt" content="{{ meta.image.alt }}">
+  <meta name="twitter:card" content="summary_large_image">

@@ -120,6 +120,60 @@ function loadLink(data) {
   return { href: data.work_url, label: 'Open work', site: true };
 }
 
+// ── Link previews (Open Graph) ───────────────────────────────────────────────
+
+/* The address of the site, for the tags that a link preview reads. Those
+   services need full addresses, so a relative path does not work there. The
+   deploy gets the address from the GitHub Pages settings (see deploy.yml), so
+   it follows a change of domain. A local build has none, and its tags keep the
+   relative paths. */
+const SITE_URL = process.env.SITE_URL || '';
+
+const siteUrl = (pathname) => (SITE_URL ? new URL(pathname, SITE_URL).href : pathname);
+
+const SITE_DESCRIPTION =
+  'An anthology centered on simulation art, made in response to the deregulation of climate, the acceleration of artificial intelligence, and the drift toward neo-feudalism.';
+
+const DESCRIPTION_MAX = 200;
+
+/* The plain text of some HTML from marked, on one line. */
+function plainText(html) {
+  const entities = { '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'", '&amp;': '&' };
+  return html
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&(?:lt|gt|quot|#39|amp);/g, (entity) => entities[entity])
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/* The first real paragraph about the work, cut at a word. Some texts start
+   with a short line, such as the title or a quote, so that is not enough. */
+function describe(body) {
+  const about = body.split('<h2')[0];
+  const paragraphs = (about.match(/<p>[\s\S]*?<\/p>/g) || []).map(plainText).filter(Boolean);
+  const text = paragraphs.find((p) => p.length >= 120) || paragraphs[0] || SITE_DESCRIPTION;
+  if (text.length <= DESCRIPTION_MAX) return text;
+  return text.slice(0, DESCRIPTION_MAX).replace(/[\s,;:.–—-]*\s\S*$/, '') + '…';
+}
+
+/* The tags of a page (see _meta.njk). An artwork with no poster gets the
+   picture of the site. */
+function pageMeta({ pathname, title, description, artist }) {
+  const poster = artist && path.join(artist.folder, 'images', 'poster.jpg');
+  const hasPoster = poster && fs.existsSync(poster);
+  return {
+    type: artist ? 'article' : 'website',
+    title,
+    description,
+    url: siteUrl(pathname),
+    image: {
+      url: siteUrl(hasPoster ? `/artists/${artist.slug}/images/poster.jpg` : '/static/images/og.jpg'),
+      alt: hasPoster ? title : 'Runtime Season: a red line jumps from dot to dot across a white grid',
+      ...jpegSize(hasPoster ? poster : path.join(STATIC_DIR, 'images', 'og.jpg')),
+    },
+  };
+}
+
 // ── Load all artist data ─────────────────────────────────────────────────────
 
 function loadArtists() {
@@ -193,7 +247,13 @@ function buildArtistPages(artists) {
     // reload shows the same view as the in-page navigation (see page-nav.js).
     // The listing starts collapsed. artist.njk is kept for the artist
     // content, which is the next step.
-    const html = env.render('toc.njk', { artists, selected: artist, page: 'toc' });
+    const meta = pageMeta({
+      pathname: `/artists/${artist.slug}/`,
+      title: [artist.name, artist.work_title].filter(Boolean).join(' — '),
+      description: describe(artist.body),
+      artist,
+    });
+    const html = env.render('toc.njk', { artists, selected: artist, page: 'toc', meta });
     fs.writeFileSync(path.join(outDir, 'index.html'), html);
     console.log(`  Built: artists/${artist.slug}/index.html`);
   }
@@ -207,14 +267,19 @@ function buildArtistPages(artists) {
    404 — links and bookmarks to it still land on the homepage. */
 function buildTOC(artists) {
   const pages = [
-    { file: 'index.html', template: 'toc.njk', page: 'toc' },
+    {
+      file: 'index.html',
+      template: 'toc.njk',
+      page: 'toc',
+      meta: pageMeta({ pathname: '/', title: 'Runtime Season', description: SITE_DESCRIPTION }),
+    },
     { file: 'toc-lattice/index.html', template: 'toc-lattice.njk', page: 'toc-lattice' },
   ];
 
-  for (const { file, template, page } of pages) {
+  for (const { file, template, page, meta } of pages) {
     const outPath = path.join(DIST_DIR, file);
     ensureDir(path.dirname(outPath));
-    fs.writeFileSync(outPath, env.render(template, { artists, page }));
+    fs.writeFileSync(outPath, env.render(template, { artists, page, meta }));
     console.log(`  Built: ${file}`);
   }
 
@@ -277,7 +342,8 @@ function buildAbout(artists) {
   // The about URL serves the homepage with the about text open, the same as
   // the artist URLs (see openAbout in page-nav.js). about.njk is no longer
   // used.
-  fs.writeFileSync(outPath, env.render('toc.njk', { artists, about: true, page: 'toc' }));
+  const meta = pageMeta({ pathname: '/about/', title: 'About', description: SITE_DESCRIPTION });
+  fs.writeFileSync(outPath, env.render('toc.njk', { artists, about: true, page: 'toc', meta }));
   console.log('  Built: about/index.html');
 }
 

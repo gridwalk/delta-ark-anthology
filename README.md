@@ -48,6 +48,12 @@ delta-ark-anthology/
 └── dist/                     # Compiled output — do not edit directly
 ```
 
+### Link previews
+
+`build.js` writes the Open Graph tags of each page (`templates/_meta.njk`). An artwork page uses its poster and the start of its text. All other pages, and artworks with no poster, use `static/images/og.jpg` (2400 × 1260).
+
+Link previews need full addresses. The deploy reads the address from the GitHub Pages settings, so no domain is in the code. After you change the domain, run the "Build and Deploy" workflow again. A local build has no `SITE_URL`, so its tags have relative paths.
+
 ### Pages
 
 | Page | URL | Source |
