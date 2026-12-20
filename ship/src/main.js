@@ -381,6 +381,10 @@ function onMessage(event) {
   // { type: 'ship:tune', dither: {...}, fog: {...} } sets the TUNE values.
   // { type: 'ship:explode', on } opens or closes the exploded view of the
   // cargo, for the about page (see explode.js and updateExplode).
+  if (event.data?.type === 'ship:begin') {
+    warm.begun = true;
+    return;
+  }
   if (event.data?.type === 'ship:explode') {
     setExplode(Boolean(event.data.on));
     return;
@@ -1406,8 +1410,9 @@ function recordFrame(ms) {
 // smoothly: it draws WARM_FRAMES frames in a row under WARM_SLOW ms each,
 // after its tiles are built (on the homepage, which asks for tiles with
 // ?groups=). Then it shows itself and sends 'ship:shown', and the page starts
-// its own animations. The containers' build-up starts only then, so it is
-// seen whole. After WARM_LIMIT seconds the ship shows itself anyway.
+// its own animations. The containers' build-up starts only with the page's
+// 'ship:begin', after its loading screen is gone, so it is seen whole. With
+// no page around it, the ship does not wait for that message. After WARM_LIMIT seconds the ship shows itself anyway.
 const WARM_FRAMES = 6;
 const WARM_SLOW = 40; // milliseconds
 const WARM_LIMIT = 8; // seconds
@@ -1415,6 +1420,7 @@ const warm = {
   done: false,
   frames: 0,
   started: performance.now() / 1000,
+  begun: window.parent === window || !new URLSearchParams(window.location.search).get('groups'),
   panelsReady: !new URLSearchParams(window.location.search).get('groups'),
 };
 document.body.style.opacity = '0';
@@ -1471,9 +1477,9 @@ renderer.setAnimationLoop(() => {
   updateRing();
   sendTip();
   lastTime = time;
-  // The containers' build-up waits for the warm-up.
+  // The containers' build-up waits for the warm-up and for the page.
   const ready = warmUp(time, delta);
-  if (ready && fill.update(time)) {
+  if (ready && warm.begun && fill.update(time)) {
     crawl ??= createCrawl(view, ship.userData.cargo);
     crawl.update(time);
   }

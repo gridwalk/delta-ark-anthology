@@ -729,8 +729,8 @@
   // Nothing moves until the fonts are in and the ship has warmed up and sent
   // 'ship:shown' (see warmUp in ship/src/main.js). The ship shares this
   // page's main thread, so the rows would step unevenly while it builds and
-  // compiles. Until then, the title box shows alone, with a small stepped
-  // LOADING under it. After READY_LIMIT, the page starts anyway.
+  // compiles. Until then, the loading screen covers the page (see
+  // templates/_loader.njk). After READY_LIMIT, the page starts anyway.
   var READY_LIMIT = 8000; // milliseconds
   var shipShown = new Promise(function (resolve) {
     if (!frame) return resolve();
@@ -741,23 +741,24 @@
       resolve();
     });
   });
-  var fontsIn = document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve();
+  // The font stylesheet loads on its own, so wait for it first, and then for
+  // the two faces that every page uses.
+  var fontsIn = new Promise(function (resolve) {
+    var sheet = document.getElementById('web-fonts');
+    if (!sheet || sheet.dataset.done) return resolve();
+    sheet.addEventListener('load', resolve);
+    sheet.addEventListener('error', resolve);
+  }).then(function () {
+    if (!document.fonts || !document.fonts.load) return;
+    return Promise.all([
+      document.fonts.load('200 75% 11px "Martian Mono"'),
+      document.fonts.load('900 125% 11px "Mona Sans"'),
+    ]).then(function () { return document.fonts.ready; });
+  }).catch(function () {});
   var ready = Promise.race([
     Promise.all([fontsIn, shipShown]),
     new Promise(function (resolve) { setTimeout(resolve, READY_LIMIT); }),
   ]);
-
-  // The loader: LOADING and one to three dots, one step at a time.
-  var loader = document.createElement('p');
-  loader.className = 'toc-loading';
-  loader.setAttribute('role', 'status');
-  loader.textContent = 'Loading';
-  (list.closest('.toc') || list.parentNode).appendChild(loader);
-  var dots = 0;
-  var loaderTimer = setInterval(function () {
-    dots = (dots + 1) % 4;
-    loader.textContent = 'Loading' + '...'.slice(0, dots);
-  }, 250);
 
   // On an artist URL, the text starts hidden too, so it does not flash before
   // its line-by-line entry.
@@ -767,8 +768,15 @@
   }
 
   ready.then(function () {
-    clearInterval(loaderTimer);
-    loader.remove();
+    return window.pageLoader && window.pageLoader.done();
+  }).then(function () {
+    // The containers build up only now, so the build-up is seen whole. A ship
+    // that comes after READY_LIMIT gets the message when it is up.
+    function begin() {
+      if (frame) frame.contentWindow.postMessage({ type: 'ship:begin' }, window.location.origin);
+    }
+    begin();
+    shipShown.then(begin);
     // On an artist URL, the text comes in line by line after a short pause.
     if (state === 'artist' && shownInfo) {
       stepShade(true);

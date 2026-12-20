@@ -626,18 +626,6 @@ code, pre, kbd, samp {
   display: none;
 }
 
-/* The loader on a first load (see page-nav.js), where the first row of the
-   listing goes, in capitals like the other small labels. */
-.toc-loading {
-  grid-column: 1;
-  grid-row: 1;
-  margin-top: calc(var(--line) * var(--toc-title-rows, 4));
-  position: relative;
-  z-index: 1;
-  color: var(--neutral-gray);
-  text-transform: uppercase;
-}
-
 /* The tiles on an artist URL, before page-nav.js takes over their clip. */
 .ship-panel-stack.is-hidden {
   clip-path: inset(0 0 0 100%);

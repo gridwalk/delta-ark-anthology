@@ -6,8 +6,17 @@
   <title>{% block title %}Runtime Season{% endblock %}</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Martian+Mono:wdth,wght@75..112.5,100..800&family=Mona+Sans:wdth,wght@125,900&family=Noto+Sans+SC:wght@100..900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/css/main.css">
+  {% set fontsUrl = "https://fonts.googleapis.com/css2?family=Martian+Mono:wdth,wght@75..112.5,100..800&family=Mona+Sans:wdth,wght@125,900&family=Noto+Sans+SC:wght@100..900&display=swap" %}
+  {% if page == 'toc' %}
+    {# The fonts must not hold up the loading screen, so their stylesheet loads
+       without a block on the first paint. page-nav.js waits for data-done. #}
+    <link rel="preload" as="style" href="{{ fontsUrl | safe }}">
+    <link id="web-fonts" rel="stylesheet" href="{{ fontsUrl | safe }}" media="print" onload="this.media='all';this.dataset.done=1" onerror="this.dataset.done=1">
+    <noscript><link rel="stylesheet" href="{{ fontsUrl | safe }}"></noscript>
+  {% else %}
+    <link href="{{ fontsUrl | safe }}" rel="stylesheet">
+    <link rel="stylesheet" href="/static/css/main.css">
+  {% endif %}
   {% if page == 'toc-lattice' %}
     {# three's line modules import the bare specifier "three".
        Must precede any module script for the mapping to apply. #}
@@ -18,6 +27,13 @@
   {% block head %}{% endblock %}
 </head>
 <body class="{% block bodyClass %}{% endblock %}">
+
+  {% if page == 'toc' %}
+    {# The site's stylesheet comes after the loading screen, so it holds up
+       only the page below it. #}
+    {% include "_loader.njk" %}
+    <link rel="stylesheet" href="/static/css/main.css">
+  {% endif %}
 
   {% if page == 'toc-lattice' %}
     <canvas id="scene" class="scene-backdrop" data-count="{{ artists | length }}" aria-hidden="true"></canvas>

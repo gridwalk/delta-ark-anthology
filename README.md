@@ -41,6 +41,7 @@ delta-ark-anthology/
 │   ├── base.njk              # Shared page shell (nav, head, footer)
 │   ├── artist.njk            # Individual artist page template
 │   ├── toc.njk               # Table of contents template
+│   ├── _loader.njk           # Loading screen (open /?loading=10 to hold it for 10 seconds)
 │   └── home.html             # Splash page (hand-crafted HTML)
 ├── static/                   # CSS, JS, global images
 ├── build.js                  # The build script
