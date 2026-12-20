@@ -473,15 +473,16 @@ code, pre, kbd, samp {
   clip-path: inset(0 100% 0 0);
 }
 
-/* The previous and next links, in the space between the media's bottom and
-   the window's bottom, as wide as the media. page-nav.js sets the place. The
-   two links sit side by side in the middle of that space. */
+/* The previous and next links: two white boxes at the top right of the page,
+   level with the title box and as high as it. They scroll away with the page,
+   as the title box does, so a tall work never runs under them. */
 .artwork-pager {
-  position: fixed;
+  position: absolute;
+  top: 0;
+  right: 0;
+  height: calc(var(--line) * 3);
   z-index: 2;
   display: flex;
-  align-items: center;
-  justify-content: center;
   gap: calc(var(--pad-y) * 2);
 }
 
@@ -489,14 +490,13 @@ code, pre, kbd, samp {
   display: none;
 }
 
-/* Each link is a small box: white capitals on pure black, with no line,
-   and white with black text on hover. The padding is a little under the
-   site's standard cell padding. */
 .artwork-pager a {
   display: flex;
   align-items: center;
-  gap: 0.5ch;
-  padding: calc(var(--pad-y) * 0.6) calc(var(--pad-x) * 0.7);
+  justify-content: center;
+  gap: 1ch;
+  padding: 0 1.5rem;
+  border: 1px solid var(--white);
   background: #000;
   color: var(--white);
   text-decoration: none;
@@ -505,7 +505,7 @@ code, pre, kbd, samp {
 
 /* A small triangle before PREVIOUS, pointing left, and after NEXT, pointing
    right. They are drawn with borders in the text colour, so they need no
-   glyph from the font and turn black with the text on hover. */
+   glyph from the font and turn red with the text on hover. */
 .pager-prev::before,
 .pager-next::after {
   content: "";
@@ -522,8 +522,24 @@ code, pre, kbd, samp {
 }
 
 .artwork-pager a:hover {
-  background: var(--white);
-  color: var(--black);
+  border-color: var(--peach-red);
+  color: var(--peach-red);
+}
+
+/* On a phone there is room only for the triangles, beside the title box. */
+@media (max-width: 760px) {
+  .artwork-pager {
+    width: 18vw;
+  }
+
+  .artwork-pager a {
+    flex: 1;
+    padding: 0;
+  }
+
+  .artwork-pager span {
+    display: none;
+  }
 }
 
 /* The artwork's media, over the laser's end. page-nav.js sets its place and
@@ -552,12 +568,12 @@ code, pre, kbd, samp {
 
 /* A work that is not a video: pages or a text, at its own shape. It scrolls
    with the page. The space around it stays open, so a click there still goes
-   back to the listing. The padding keeps its end clear of the pager. */
+   back to the listing. */
 .artwork-media.is-flowing {
   position: absolute;
   background: none;
   border: 0;
-  padding-bottom: 8rem;
+  padding-bottom: 1.5rem;
   pointer-events: none;
 }
 

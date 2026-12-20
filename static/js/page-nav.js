@@ -104,7 +104,6 @@
     sendFocusCenter();
     sendViewCenter();
     placeMedia();
-    placePager();
   });
 
   // ── Artwork media ────────────────────────────────────────────────────────
@@ -126,7 +125,7 @@
   var MEDIA_SHARE_ALONE = 0.75; // of the whole window, as on a phone
   var MEDIA_MAX = 1800; // pixels wide at most
   // The lowest place of its bottom edge, as a share of the window height. The
-  // chosen chunk and the pager show under it (see CORNER in ship/src/main.js).
+  // chosen chunk shows under it (see CORNER in ship/src/main.js).
   var MEDIA_BOTTOM = 0.82;
   var MEDIA_STEPS = 8;
   var MEDIA_STEP = 30; // milliseconds per chunk
@@ -181,8 +180,8 @@
   // ── Previous and next ─────────────────────────────────────────────────
   //
   // Links to the neighbours of the chosen artist in the listing's order,
-  // wrapping at both ends. They sit in the space under the media box (see
-  // placePager). They come in with the media, stay while the view moves from
+  // wrapping at both ends. They sit at the top right of the page (see
+  // .artwork-pager in main.css). They come in with the media, stay while the view moves from
   // artist to artist, and go when the listing opens.
   var pager = document.querySelector('.artwork-pager');
   var allLinks = Array.prototype.slice.call(list.querySelectorAll('.toc-link[data-index]'));
@@ -196,17 +195,6 @@
     pager.querySelector('.pager-next').setAttribute('href', next.getAttribute('href'));
   }
 
-  function placePager() {
-    if (!pager || pager.hidden) return;
-    var box = mediaBox();
-    // The same frame as the media: placed for the top of the page.
-    var top = box.top + box.height;
-    pager.style.left = box.left + 'px';
-    pager.style.width = box.width + 'px';
-    pager.style.top = top + 'px';
-    pager.style.height = Math.max(window.innerHeight - top, 0) + 'px';
-  }
-
   var pagerTimers = [];
   function showPager(delay) {
     if (!pager) return;
@@ -215,7 +203,6 @@
     if (!pager.hidden) return;
     pagerTimers.push(setTimeout(function () {
       pager.hidden = false;
-      placePager();
       steps(pager, true);
     }, delay));
   }
