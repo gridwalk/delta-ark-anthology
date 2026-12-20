@@ -24,13 +24,25 @@ export function createDitherParams({ levels = 4, dot = 1, strength = 1 } = {}) {
   return { levels: uniform(levels), dot: uniform(dot), strength: uniform(strength) };
 }
 
-export function dither(frame, params, skip = null) {
-  // Threshold in [0, 1) for the 2x2 Bayer cell that `a` falls in.
-  const bayer2 = (a) => {
-    const p = floor(a);
-    return fract(p.x.mul(0.5).add(p.y.mul(p.y).mul(0.75)));
-  };
+// Threshold in [0, 1) for the 2x2 Bayer cell that `a` falls in.
+const bayer2 = (a) => {
+  const p = floor(a);
+  return fract(p.x.mul(0.5).add(p.y.mul(p.y).mul(0.75)));
+};
 
+/**
+ * Single dots for a share of the pixels, sparser than dither() can make: an
+ * 8x8 pattern, so the least is 1 dot in 64 and not 1 in 16. `density` is the
+ * share, from 0 to 1, and `dot` is the dot size in buffer pixels. The first dots
+ * are on the pixels that dither() lights first, so they also stay in the fog.
+ */
+export function sparseDots(density, dot) {
+  const cell = screenCoordinate.xy.div(max(dot, float(1)));
+  const threshold = bayer2(cell.mul(0.25)).mul(0.0625).add(bayer2(cell.mul(0.5)).mul(0.25)).add(bayer2(cell));
+  return floor(density.add(threshold)).min(1);
+}
+
+export function dither(frame, params, skip = null) {
   return Fn(() => {
     const cell = screenCoordinate.xy.div(max(params.dot, float(1)));
     // 4x4 from two 2x2 levels: the coarse cell sets the high bits.

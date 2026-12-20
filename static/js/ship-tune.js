@@ -19,6 +19,11 @@
 
   // [group, key, label, min, max, step]
   var CONTROLS = [
+    ['ocean', 'light', 'Water dots (0 = off)', 0, 0.3, 0.01],
+    ['ocean', 'every', 'Time between waves (s)', 1, 60, 1],
+    ['ocean', 'speed', 'Wave speed (units/s)', 2, 60, 1],
+    ['ocean', 'width', 'Wave length (units)', 4, 60, 1],
+    ['ocean', 'patch', 'Patch size (units)', 3, 60, 1],
     ['dither', 'levels', 'Levels per channel', 2, 16, 1],
     ['dither', 'dot', 'Dot size (CSS px)', 1, 8, 1],
     ['dither', 'strength', 'Dither strength', 0, 1, 0.05],

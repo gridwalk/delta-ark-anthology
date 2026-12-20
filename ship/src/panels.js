@@ -150,6 +150,8 @@ export function createPanels({ buildPipeline, pixelRatio, bounds }) {
   return {
     /** Lays the views over `rects` ([{ x, y, width, height }], CSS pixels). */
     async place(rects) {
+      // On a phone the page has no panels, so nothing is built.
+      if (!building && !rects.some((r) => r && r.width >= 1 && r.height >= 1)) return;
       building ??= build();
       await building;
 

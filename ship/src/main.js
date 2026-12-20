@@ -91,6 +91,13 @@ const PIXEL_SCALE = Math.min(window.devicePixelRatio, 2);
 // - camera.settle: how fast the camera goes back to the start height,
 //   distance, and look-at point, per second. 0.25 covers most of the way in
 //   about 10 seconds.
+// - ocean.light: the share of dots in the brightest cells of the water, from 0
+//   to 1 (see the light in water.js). A lit cell has at least 1 dot in 64. 0 is
+//   off.
+// - ocean.every: the mean time between two waves of light, in seconds.
+// - ocean.speed: how fast a wave goes past the ship, in units per second.
+// - ocean.width: the length of a wave, in units. The ship is 20 long.
+// - ocean.patch: the size of the lit patches, in units.
 const TUNE = {
   dither: { levels: 2, dot: 1, strength: 1 },
   fog: { front: 1, back: 4.25, curve: 2.3 },
@@ -99,6 +106,7 @@ const TUNE = {
   smear: { step: 1, rects: 16, size: 0.15, area: 0.6, faces: 1, faceShare: 0.5, clearBlack: 1 },
   camera: { spin: 0.15, hold: 0, settle: 0.02 },
   highlight: { fan: 23, towerOdds: 0.25, towerRate: 20 },
+  ocean: { light: 0.04, every: 18, speed: 14, width: 14, patch: 16 },
 };
 
 // ?dither=1 puts an ordered dither on every view (see dither.js).
@@ -387,6 +395,21 @@ function onMessage(event) {
     sendReady();
     return;
   }
+  // { type: 'ship:pause', on } stops and starts the drawing, for a phone's
+  // artwork view, where the ship does not show. The short line and its
+  // thumbnail go at once.
+  if (event.data?.type === 'ship:pause') {
+    paused = Boolean(event.data.on);
+    lastTime = null;
+    if (paused && focused === null) {
+      stubGroup = null;
+      stubUp = null;
+      laser.clear();
+      tipSent = false;
+      window.parent.postMessage({ type: 'ship:tip', group: null, rising: true, x: 0, y: 0 }, window.location.origin);
+    }
+    return;
+  }
   if (event.data?.type === 'ship:begin') {
     warm.begun = true;
     return;
@@ -604,6 +627,14 @@ window.addEventListener(
 // and then sends 'ship:focus' back, so a click here and a click on the name
 // in the listing do the same thing.
 const CLICK_SLOP = 5; // pixels
+// A click on the open water sends out a ring of light from there.
+const waterPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+function rippleAt(x, y) {
+  pickNdc.set((x / window.innerWidth) * 2 - 1, -(y / window.innerHeight) * 2 + 1);
+  raycaster.setFromCamera(pickNdc, camera);
+  const place = raycaster.ray.intersectPlane(waterPlane, new THREE.Vector3());
+  if (place) water.userData.ripple(place.x, place.z);
+}
 let pressAt = null;
 window.addEventListener('pointerdown', (event) => {
   pressAt = { x: event.clientX, y: event.clientY };
@@ -617,6 +648,7 @@ window.addEventListener('pointerup', (event) => {
   pointer.y = event.clientY;
   pointer.inside = true;
   const group = pickGroup(true);
+  if (group === null) rippleAt(event.clientX, event.clientY);
   // On the artwork view, a click anywhere on the ship or on the open water
   // goes back to the listing. On the about view, a click on the open water
   // does too. On the listing, the framing page ignores it.
@@ -933,6 +965,9 @@ const groupShare = (group, salt) => {
 // enough that the fog leaves the water grid faintly in view, which it does
 // not at the orbit's largest distance.
 const FOCUS_DISTANCE = 80;
+// In a small frame, as on a phone, the camera stays nearer, or the ship is tiny.
+const SMALL_FRAME = 400; // pixels high
+const FOCUS_DISTANCE_SMALL = 36;
 // Where the chunk shows on the artwork view, in normalized screen units:
 // -1 to 1 from left to right and from bottom to top.
 const CORNER = new THREE.Vector2(0.8, -0.75);
@@ -971,8 +1006,9 @@ function focusView(start, theta, tilt) {
     .addScaledVector(right, goal.x * tanY * camera.aspect)
     .addScaledVector(up, goal.y * tanY)
     .normalize();
-  const position = start.clone().addScaledVector(ray, -FOCUS_DISTANCE);
-  const end = position.clone().addScaledVector(forward, FOCUS_DISTANCE);
+  const distance = window.innerHeight < SMALL_FRAME ? FOCUS_DISTANCE_SMALL : FOCUS_DISTANCE;
+  const position = start.clone().addScaledVector(ray, -distance);
+  const end = position.clone().addScaledVector(forward, distance);
   return { position, end };
 }
 // One pixel wide. Line2's width already follows the pixel ratio, so it is
@@ -1056,6 +1092,10 @@ function updateCross(delta) {
     const centre = aimAtBox();
     if (tipPlace) laser.tipFrom.copy(aimAt(tipPlace.x, tipPlace.y, tipPlace.depth));
     laser.follow(centre, depthShare(laser.tipFrom, centre));
+  }
+  // The X starts to open: the page plays a click for each corner.
+  if (on && frameOn && crossFor === 0 && delta > 0 && !arrived && window.parent !== window) {
+    window.parent.postMessage({ type: 'ship:cross' }, window.location.origin);
   }
   crossFor = on ? crossFor + delta : 0;
   const opened = on && frameOn ? easeOutCubic(Math.min(1, crossFor / CROSS_TIME)) : 0;
@@ -1451,7 +1491,9 @@ function warmUp(time, delta) {
 // from where it was, and does not catch up with the time away.
 const MAX_STEP = 0.1; // seconds
 let lastTime = null;
+let paused = false; // see 'ship:pause'
 renderer.setAnimationLoop(() => {
+  if (paused) return;
   const now = performance.now() / 1000;
   const gap = lastTime === null ? 0 : now - lastTime;
   if (lastTime !== null) recordFrame(gap * 1000);
@@ -1482,6 +1524,7 @@ renderer.setAnimationLoop(() => {
   // The water's fade follows the camera's distance from the ship (see
   // fadeShift in water.js), so the grid also shows from far out.
   water.userData.fadeShift.value = Math.max(0, camera.position.distanceTo(START_TARGET) - START_VIEW.radius);
+  water.userData.updateLight(delta, TUNE.ocean, Math.max(1, Math.round(TUNE.dither.dot * PIXEL_SCALE)));
   updateViewOffset(delta);
   updateExplode(delta);
   // After the camera and its picture shift, because the laser aims at a place
