@@ -15,8 +15,8 @@
    are in main.css). At each count all columns end on the same row, and one
    empty row is below the title box. So the title box takes up the difference:
    it is 2, 3, or 4 rows high in 3 columns, 2 or 3 in 2 columns, and 3 in one.
-   The title rows are the box plus its empty row. With 36 entries: a box of 2,
-   3, or 3 rows, and columns of 13, 20, or 40 rows. The counts for each layout
+   The title rows are the box plus its empty row. With 35 entries: a box of 3,
+   2, or 3 rows, and columns of 13, 19, or 39 rows. The counts for each layout
    go to the stylesheet as --toc-lines-N and --toc-title-rows-N. #}
 {% set entries = artists | length %}
 {% set rows3 = ((entries + 3) / 3) | round(0, "ceil") %}
