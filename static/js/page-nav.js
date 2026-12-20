@@ -162,15 +162,15 @@
 
   // Where the media goes, in viewport pixels at the top of the page: centred
   // across in the free space, with its top level with the work title in the
-  // text column. The title is two blank lines under the panel's top, and the
+  // text column. The title is one blank line under the panel's top, and the
   // panel starts under the title box's rows (see .artwork-panel and
   // .artwork-info in main.css), so its place is known before the panel shows.
   function mediaBox() {
     var space = freeSpace();
     var line = parseFloat(getComputedStyle(list).lineHeight) || 16.5;
     var section = list.closest('.toc') || list;
-    var titleRows = parseFloat(getComputedStyle(section).getPropertyValue('--toc-title-rows')) || 3;
-    var top = list.getBoundingClientRect().top + window.scrollY + line * (titleRows + 2);
+    var titleRows = parseFloat(getComputedStyle(section).getPropertyValue('--toc-title-rows')) || 4;
+    var top = list.getBoundingClientRect().top + window.scrollY + line * (titleRows + 1);
     var share = space.left > 0 ? MEDIA_SHARE : MEDIA_SHARE_ALONE;
     var tallest = Math.max(window.innerHeight * MEDIA_BOTTOM - top, 0);
     var width = Math.min(space.width * share, MEDIA_MAX, (tallest * 16) / 9);

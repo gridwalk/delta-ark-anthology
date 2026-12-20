@@ -16,9 +16,10 @@
    are the fewest that fit every entry plus a title of at least titleMinRows,
    and the title spans whatever rows the entries leave spare. The counts for
    each layout go to the stylesheet as --toc-lines-N and --toc-title-rows-N.
-   With 22 entries and titleMinRows 2: 8, 12, or 24 rows, and a 2-row title
-   in each. #}
-{% set titleMinRows = 2 %}
+   The title box is three rows high, with at least one empty row below it, so
+   titleMinRows is 4. With 35 entries: 13, 20, or 39 rows, and a title of 4,
+   5, or 4 rows. #}
+{% set titleMinRows = 4 %}
 {% set entries = artists | length %}
 {% set rows3 = ((entries + titleMinRows) / 3) | round(0, "ceil") %}
 {% set rows2 = ((entries + titleMinRows) / 2) | round(0, "ceil") %}

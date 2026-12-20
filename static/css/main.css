@@ -328,30 +328,35 @@ code, pre, kbd, samp {
    sea green. The homepage sets it in the listing; the artist pages use it as
    their header. */
 .title-box {
+  position: relative;
   display: flex;
   border: 1px solid var(--sea-green);
   color: var(--sea-green);
 }
 
-/* The name takes the space the about link leaves, centred top to bottom and
-   set to the left. Its inset matches the about link's margin. */
+/* The name sits in the middle of the space that the about link leaves. It is
+   a little larger than the text, with open letter spacing. */
 .title-box-name {
   flex: 1 1 auto;
   display: flex;
   align-items: center;
-  padding-left: calc(var(--pad-y) * 2);
+  justify-content: center;
+  font-size: 1.2rem;
+  letter-spacing: 0.1em;
   color: var(--sea-green);
   text-decoration: none;
 }
 
 /* A box at the right end of the title box, inset by a small margin so it
    reads as a box inside a box. The flex row stretches its height to the
-   title box less the margins. The width is fixed, about 77px at the 11px
-   root size. */
+   title box less the margins. The fixed width makes it almost square. */
 .title-box-about {
+  /* Over the link area of the site name (see .title-box-home). */
+  position: relative;
+  z-index: 1;
   flex: none;
-  width: 7rem;
-  margin: calc(var(--pad-y) * 2);
+  width: 3.6rem;
+  margin: 0.6rem;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -360,26 +365,29 @@ code, pre, kbd, samp {
   text-decoration: none;
 }
 
-/* Where the name is a link, as on the artist pages, it turns white on hover
-   rather than the site's usual peach red. */
-.title-box-name:hover {
-  color: var(--white);
+/* A hover anywhere in the title box, except on the "?" box, turns the name and
+   the outline red. The "?" box does the same on its own. */
+.title-box:has(.title-box-home:hover) {
+  border-color: var(--peach-red);
+}
+
+.title-box .title-box-home:hover {
+  color: var(--peach-red);
 }
 
 .title-box-about:hover {
-  background: var(--white);
-  color: var(--black);
+  border-color: var(--peach-red);
+  color: var(--peach-red);
 }
 
 /* On the homepage the title box sits at the top of the listing's first
    column. It spans the rows the entries leave spare (--toc-title-rows, set by
-   the template), so every column ends on the same row. The bottom margin
-   shrinks the box, not the rows: a grid item's margin comes out of its own
-   stretched size, so the rows keep their height and the entries below stay
-   on the line grid, with a small gap above the next one. */
+   the template), so every column ends on the same row. The box itself is
+   three rows high, and the template leaves at least one empty row below it. */
 .toc-title {
-  grid-row: span var(--toc-title-rows, 3);
-  margin-bottom: calc(var(--pad-y) * 2);
+  grid-row: span var(--toc-title-rows, 4);
+  align-self: start;
+  height: calc(var(--line) * 3);
 }
 
 /* In-page navigation (see page-nav.js). A collapsed row keeps its space, so
@@ -397,16 +405,16 @@ code, pre, kbd, samp {
 .artwork-panel {
   grid-column: 1;
   grid-row: 1;
-  margin-top: calc(var(--line) * var(--toc-title-rows, 3));
+  margin-top: calc(var(--line) * var(--toc-title-rows, 4));
   position: relative;
   z-index: 1;
   pointer-events: auto;
 }
 
-/* Two blank lines above the first line keep the text apart from the title
-   box, and keep the line grid. */
+/* This blank line and the empty row under the title box keep the text apart
+   from the box, and keep the line grid. */
 .artwork-info {
-  padding-top: calc(var(--line) * 2);
+  padding-top: var(--line);
 }
 
 /* The artist name, in the body face, under the work title. */
@@ -623,7 +631,7 @@ code, pre, kbd, samp {
 .toc-loading {
   grid-column: 1;
   grid-row: 1;
-  margin-top: calc(var(--line) * var(--toc-title-rows, 3));
+  margin-top: calc(var(--line) * var(--toc-title-rows, 4));
   position: relative;
   z-index: 1;
   color: var(--neutral-gray);
@@ -636,31 +644,24 @@ code, pre, kbd, samp {
   pointer-events: none;
 }
 
-/* The site name is a link to the listing. It looks like plain text in the
-   listing, and turns white on hover while the listing is collapsed. */
+/* The site name is a link to the listing. Its area is the whole title box,
+   except for the "?" box. */
 .title-box-home {
   color: inherit;
   text-decoration: none;
 }
 
-.toc-list:not(.is-collapsed) .title-box-home {
-  cursor: default;
+.title-box-home::after {
+  content: "";
+  position: absolute;
+  inset: 0;
 }
 
-/* In the open listing the name goes nowhere, so it keeps its colour on
-   hover. */
-.toc-list:not(.is-collapsed) .title-box-name:hover {
-  color: var(--sea-green);
-}
-
-.toc-list.is-collapsed .title-box-home:hover {
-  color: var(--white);
-}
-
-/* The "?" box is white while the about text is open (see page-nav.js). */
+/* The "?" box keeps its hover look while the about text is open (see
+   page-nav.js). */
 .toc-list.is-about .title-box-about {
-  background: var(--white);
-  color: var(--black);
+  border-color: var(--peach-red);
+  color: var(--peach-red);
 }
 
 /* Homepage layout: --toc-columns of listing, then one more column for the
@@ -843,6 +844,25 @@ code, pre, kbd, samp {
   border-bottom-color: var(--black);
 }
 
+/* Hover colours appear at once and fade out when the pointer leaves. The time
+   on the hover state is the time of the way in. */
+a,
+.title-box,
+.toc-num,
+.toc-name,
+.toc-work,
+.toc-leader {
+  transition: 200ms ease-out;
+  transition-property: color, background-color, border-color;
+}
+
+a:hover,
+.title-box:has(.title-box-home:hover),
+.toc-link.is-ship-hover,
+.toc-link:hover > *,
+.toc-link.is-ship-hover > * {
+  transition-duration: 0s;
+}
 
 /* About page */
 
