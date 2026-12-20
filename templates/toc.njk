@@ -4,9 +4,9 @@
    already collapsed (see buildArtistPages in build.js). #}
 {# With `about`, this is the about URL: the listing collapsed, with the about
    text open in the text panel. #}
-{% block title %}{% if selected %}{{ selected.name }}{% elif about %}About{% else %}Table of Contents{% endif %} &mdash; Runtime Season{% endblock %}
+{% block title %}{% if selected %}{{ selected.name }}{% if selected.work_title %} &mdash; {{ selected.work_title }}{% endif %}{% elif about %}About{% else %}Table of Contents{% endif %} &mdash; Runtime Season{% endblock %}
 
-{% block bodyClass %}toc-page toc-ship{% endblock %}
+{% block bodyClass %}toc-page toc-ship{% if selected %} is-artwork{% endif %}{% endblock %}
 
 {# No header: the title sits in the listing's first column instead. #}
 {% block header %}{% endblock %}
@@ -17,13 +17,26 @@
    and the title spans whatever rows the entries leave spare. The counts for
    each layout go to the stylesheet as --toc-lines-N and --toc-title-rows-N.
    The title box is three rows high, with at least one empty row below it, so
-   titleMinRows is 4. With 35 entries: 13, 20, or 39 rows, and a title of 4,
-   5, or 4 rows. #}
+   titleMinRows is 4. With 36 entries: 14, 20, or 40 rows, and a title of 6,
+   4, or 4 rows. #}
 {% set titleMinRows = 4 %}
 {% set entries = artists | length %}
 {% set rows3 = ((entries + titleMinRows) / 3) | round(0, "ceil") %}
 {% set rows2 = ((entries + titleMinRows) / 2) | round(0, "ceil") %}
 {% set rows1 = entries + titleMinRows %}
+
+{% block overShip %}
+  {# The artwork's media on an artist view: the video embed, or else
+     the work's pages or text. It is placed over the laser's end (see
+     page-nav.js), and the embed only exists while it shows, so a video stops
+     when it goes. It is beside the ship, because on a phone it takes the
+     place of the ship's frame. #}
+  <div class="artwork-media" hidden></div>
+  {# Only for a phone on its side (see main.css): the X of a large video, and
+     the screen for all else. #}
+  <button type="button" class="video-close" aria-label="Close the video"></button>
+  <div class="turn-screen"><p class="headline">Turn your phone upright</p></div>
+{% endblock %}
 
 {% block content %}
 <section class="toc" style="--toc-lines-3: {{ rows3 }}; --toc-title-rows-3: {{ rows3 * 3 - entries }}; --toc-lines-2: {{ rows2 }}; --toc-title-rows-2: {{ rows2 * 2 - entries }}; --toc-lines-1: {{ rows1 }}; --toc-title-rows-1: {{ rows1 - entries }}">
@@ -54,6 +67,18 @@
       {% if artist.country or artist.medium or artist.year %}
       <p class="artwork-meta">{{ [artist.year, artist.country, artist.medium] | select | join(" · ") }}</p>
       {% endif %}
+      {# A button for each video, if there is more than one, and the link to the
+         original work. page-nav.js switches the video and the link. #}
+      {% if artist.link or artist.videos | length > 1 %}
+      <p class="work-actions">
+        {% if artist.videos | length > 1 %}
+        {% for video in artist.videos %}
+        <button type="button" data-video="{{ video.src }}" data-href="{{ video.href }}" aria-pressed="{{ 'true' if loop.first else 'false' }}">{{ video.label }}</button>
+        {% endfor %}
+        {% endif %}
+        {% if artist.link %}<a class="work-link" href="{{ artist.link.href }}" target="_blank" rel="noopener">{{ artist.link.label }} &#8599;</a>{% endif %}
+      </p>
+      {% endif %}
       <div class="artist-body">{{ artist.body | safe }}</div>
       {% if artist.essay_url %}
       <p class="artwork-essay"><a href="{{ artist.essay_url }}" target="_blank" rel="noopener">Read essay &rarr;</a></p>
@@ -63,21 +88,20 @@
          only then. #}
       {% if artist.work %}
       <template class="artwork-work">
-        {% if artist.work.html %}<div class="artwork-text artist-body">{{ artist.work.html | safe }}</div>{% endif %}
+        {% if artist.work.html %}<div class="artwork-text artist-body"><h2 class="headline">{{ artist.work_title }}</h2>{{ artist.work.html | safe }}</div>{% endif %}
         {% for image in artist.work.images %}
+        {# The poster of a work on its own site is a link to that site. #}
+        {% if artist.link.site %}<a class="artwork-page-link" href="{{ artist.link.href }}" target="_blank" rel="noopener">{% endif %}
         <img class="artwork-page{% if image.height > image.width %} is-tall{% endif %}" src="{{ image.src }}" width="{{ image.width }}" height="{{ image.height }}" alt="{{ artist.work_title }}{% if artist.work.images | length > 1 %}, page {{ loop.index }}{% endif %}">
+        {% if artist.link.site %}</a>{% endif %}
         {% endfor %}
+        {# Only for the very long works: a text, or more than one page. #}
+        {% if artist.work.html or artist.work.images | length > 1 %}<button type="button" class="back-to-top">Back to top</button>{% endif %}
       </template>
       {% endif %}
     </article>
     {% endfor %}
   </div>
-
-  {# The artwork's media on an artist view: the video embed, or else
-     the work's pages or text. It is placed over the laser's end (see
-     page-nav.js), and the embed only exists while it shows, so a video stops
-     when it goes. #}
-  <div class="artwork-media" hidden></div>
 
   {# Links to the previous and next artist in the listing's order, at
      the top right of the page (see page-nav.js). #}

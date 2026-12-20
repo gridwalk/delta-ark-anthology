@@ -157,7 +157,13 @@
     var box = null;
     if (clickable) {
       var r = thumb.getBoundingClientRect();
-      box = { left: Math.round(r.left), top: Math.round(r.top), right: Math.round(r.right), bottom: Math.round(r.bottom) };
+      var f = frame.getBoundingClientRect();
+      box = {
+        left: Math.round(r.left - f.left),
+        top: Math.round(r.top - f.top),
+        right: Math.round(r.right - f.left),
+        bottom: Math.round(r.bottom - f.top),
+      };
     }
     var message = { type: 'ship:marker', box: box, held: held };
     var key = JSON.stringify(message);
@@ -181,7 +187,12 @@
     if (link) link.click();
   });
 
+  // (x, y) is a place in the ship's frame, which fills the window except on a
+  // phone.
   function place(x, y) {
+    var f = frame.getBoundingClientRect();
+    x += f.left;
+    y += f.top;
     var width = thumb.offsetWidth;
     var left = Math.min(Math.max(x - width / 2, EDGE), window.innerWidth - EDGE - width);
     thumb.style.transform = 'translate(' + left + 'px, ' + (y - thumb.offsetHeight) + 'px)';

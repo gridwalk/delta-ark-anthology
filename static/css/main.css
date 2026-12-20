@@ -441,6 +441,43 @@ code, pre, kbd, samp {
   margin-bottom: var(--line);
 }
 
+/* The buttons that switch between the videos of a work, and the link to the
+   original. Each is two lines high, so the text under them keeps the line
+   grid. */
+.work-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--line) 1ch;
+  margin-top: var(--line);
+}
+
+.work-actions a,
+.work-actions button {
+  display: flex;
+  align-items: center;
+  height: calc(var(--line) * 2);
+  padding: 0 1rem;
+  font: inherit;
+  text-transform: uppercase;
+  text-decoration: none;
+  background: #000;
+  color: var(--sea-green);
+  border: 1px solid currentColor;
+  border-radius: 0;
+  cursor: pointer;
+}
+
+.work-actions button[aria-pressed="true"] {
+  background: var(--sea-green);
+  border-color: var(--sea-green);
+  color: #000;
+}
+
+.work-actions a:hover,
+.work-actions button[aria-pressed="false"]:hover {
+  color: var(--peach-red);
+}
+
 .artwork-essay {
   margin-top: var(--line);
 }
@@ -526,8 +563,39 @@ code, pre, kbd, samp {
   color: var(--peach-red);
 }
 
+/* The way back up, centred under a very long work: an essay or a comic. It is
+   the same white box as the previous and next links. */
+.back-to-top {
+  display: flex;
+  align-items: center;
+  gap: 1ch;
+  width: fit-content;
+  height: calc(var(--line) * 3);
+  margin: calc(var(--line) * 2) auto var(--line);
+  padding: 0 1.5rem;
+  font: inherit;
+  text-transform: uppercase;
+  background: #000;
+  color: var(--white);
+  border: 1px solid var(--white);
+  border-radius: 0;
+  cursor: pointer;
+}
+
+.back-to-top::before {
+  content: "";
+  border-left: 0.3em solid transparent;
+  border-right: 0.3em solid transparent;
+  border-bottom: 0.45em solid currentColor;
+}
+
+.back-to-top:hover {
+  border-color: var(--peach-red);
+  color: var(--peach-red);
+}
+
 /* On a phone there is room only for the triangles, beside the title box. */
-@media (max-width: 760px) {
+@media (max-width: 760px), (orientation: landscape) and (max-height: 500px) and (pointer: coarse) {
   .artwork-pager {
     width: 18vw;
   }
@@ -587,6 +655,10 @@ code, pre, kbd, samp {
   height: auto;
   margin: 0 auto var(--line);
   background: #000;
+}
+
+.artwork-page-link {
+  display: block;
 }
 
 .artwork-page.is-tall {
@@ -697,23 +769,130 @@ code, pre, kbd, samp {
   }
 }
 
-/* On a phone the listing takes all the width it can, and the panels shrink
-   to a narrow strip down the right edge. */
-@media (max-width: 760px) {
+/* On a phone the listing takes the whole width, and the ship's fixed views are
+   not there. */
+@media (max-width: 760px), (orientation: landscape) and (max-height: 500px) and (pointer: coarse) {
   .toc-ship .toc {
     --toc-columns: 1;
     --toc-lines: var(--toc-lines-1);
     --toc-title-rows: var(--toc-title-rows-1);
-    grid-template-columns: minmax(0, 1fr) 18vw;
-    column-gap: 1rem;
+    grid-template-columns: minmax(0, 1fr);
   }
 
-  /* The ship runs right behind the single column here, so each row gets a
-     black ground to keep the name and title readable. This ties with
-     .toc-link:hover on specificity and comes before it, so a hovered row
-     still turns white. */
+  /* The ship has its own frame at the bottom of the window, and the page
+     scrolls above it. The black under the fade covers the page around the frame.
+     svh does not change when the browser's bars come and go, so the ship does
+     not change its size during a scroll. */
+  .toc-ship {
+    /* The panel at the bottom always has the full width. It is 16:9, as most of
+       the videos are, until that is taller than a third of the window. Then it
+       stays a third high and only gets wider. */
+    --panel: min(33.333svh, (100vw - 3rem) * 9 / 16);
+    --foot: calc(var(--panel) + 3rem); /* what the page must clear */
+    --fade: 32px;
+    padding-bottom: calc(var(--foot) + var(--fade));
+  }
+
+  /* One black everywhere, as behind the ship. */
+  html:has(.toc-ship) {
+    --black: #000;
+  }
+
+  /* The page fades out into the ship's space, to show that there is more to
+     scroll to. It is a dither in the same 4x4 pattern as the ship's, so there
+     is no smooth gradient: a tile of 4 by 16 dots, 2 pixels each. At the end of
+     the page, only black is under it, so it does not show. Below the fade, it is
+     plain black, so the page does not show around the ship or the media. */
+  .toc-ship::after {
+    content: "";
+    position: fixed;
+    inset: auto 0 0;
+    height: calc(var(--foot) + var(--fade));
+    z-index: 1;
+    pointer-events: none;
+    background: linear-gradient(#000, #000) no-repeat 0 100% / 100% var(--foot), url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAQAAAAQAQMAAAALeEywAAAABlBMVEUAAAAAAAClZ7nPAAAAAnRSTlMA/1uRIrUAAAAhSURBVHjaY2hgYGBQAOIFDA5AHMDwAIg3APEHhgtA/AEAYcAIQYk3LnkAAAAASUVORK5CYII=") repeat-x 0 0 / 8px 32px;
+    image-rendering: pixelated;
+  }
+
+  .toc-ship .ship-backdrop,
+  .artwork-media:not(.is-flowing) {
+    inset: auto 1.5rem 1.5rem;
+    width: calc(100% - 3rem);
+    height: var(--panel);
+    box-sizing: border-box;
+    z-index: 2;
+  }
+
+  .toc-ship .ship-backdrop {
+    border: 1px dotted var(--sea-green);
+    background: var(--black);
+  }
+
+  /* An artwork has no ship. On an artwork's own address, the ship does not even
+     load until the visitor leaves the artwork: a lazy frame that takes no space
+     does not load. After that it keeps its size, so it can go on at once. */
+  .is-artwork .ship-backdrop {
+    visibility: hidden;
+  }
+
+  .is-artwork .ship-backdrop:not(.is-started),
+  .is-artwork .ship-thumb {
+    display: none;
+  }
+
+  /* While the previous and next links show, they are beside the title box. */
+  .toc:has(.artwork-pager:not([hidden])) .toc-title {
+    margin-right: calc(18vw + 1rem);
+  }
+
+  /* A black ground for each row. This ties with .toc-link:hover on
+     specificity and comes before it, so a hovered row still turns white. */
   .toc-ship .toc-link {
     background: var(--black);
+  }
+
+  /* An artwork's text takes the whole width. Its video or picture takes the
+     place of the ship, in the same frame. */
+  .toc-ship .artwork-panel {
+    grid-column: 1 / -1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .artwork-media:not(.is-flowing) .artwork-page-link,
+  .artwork-media:not(.is-flowing) .artwork-page {
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    margin: 0;
+    object-fit: contain;
+  }
+
+  /* A long work, or an artwork with no media, has nothing at the bottom, so the
+     page takes the whole height. */
+  .toc-ship.has-no-foot {
+    --foot: 0px;
+  }
+
+  /* A long work is outside the page's own flow, so it needs the same space
+     at its end to clear the fade. */
+  .artwork-media.is-flowing {
+    padding-bottom: calc(var(--foot) + var(--fade));
+    z-index: 1;
+  }
+
+  /* There is no ship behind the text. */
+  .artwork-shade {
+    display: none;
+  }
+
+  /* The closed list gives up its height, so a short text does not scroll. */
+  .toc-list.is-closed {
+    grid-template-rows: none;
+  }
+
+  .toc-list.is-closed .toc-entry {
+    display: none;
   }
 }
 
@@ -737,6 +916,16 @@ code, pre, kbd, samp {
   flex-direction: column;
   gap: var(--line);
   min-height: 0;
+}
+
+@media (max-width: 760px), (orientation: landscape) and (max-height: 500px) and (pointer: coarse) {
+  .toc-ship .toc-list {
+    grid-column: 1 / -1;
+  }
+
+  .ship-panel-stack {
+    display: none;
+  }
 }
 
 /* Empty frames. The ship iframe behind the page draws each view inside one.
@@ -825,6 +1014,14 @@ code, pre, kbd, samp {
   background: rgba(17, 19, 20, 0.8);
 }
 
+@media (max-width: 760px), (orientation: landscape) and (max-height: 500px) and (pointer: coarse) {
+  .toc-ship .toc-num,
+  .toc-ship .toc-name,
+  .toc-ship .toc-work {
+    background: none;
+  }
+}
+
 .toc-link:hover,
 .toc-link.is-ship-hover {
   background: var(--white);
@@ -851,6 +1048,7 @@ code, pre, kbd, samp {
 /* Hover colours appear at once and fade out when the pointer leaves. The time
    on the hover state is the time of the way in. */
 a,
+.back-to-top,
 .title-box,
 .toc-num,
 .toc-name,
@@ -894,4 +1092,97 @@ a:hover,
 
 .about-box p + p {
   margin-top: var(--line);
+}
+
+/* ── A phone on its side ──────────────────────────────────────────────────────
+   A phone keeps its layout when it turns, so nothing moves twice. But on its
+   side it shows only an artwork's video, almost as large as the window. All
+   else is under a black screen that asks for a turn. The X in the corner
+   closes it, to that screen. The condition looks at the height and at touch,
+   because many phones are wider than 760px on their side. It is also in the
+   phone rules above, and in page-nav.js. */
+.turn-screen,
+.video-close {
+  display: none;
+}
+
+@media (orientation: landscape) and (max-height: 500px) and (pointer: coarse) {
+  .toc-ship {
+    --close: 4rem; /* the space for the X, at both sides of the video */
+    --video: min(100vh - 2rem, (100vw - 2 * var(--close)) * 9 / 16);
+  }
+
+  @supports (height: 1dvh) {
+    .toc-ship {
+      --video: min(100dvh - 2rem, (100vw - 2 * var(--close)) * 9 / 16);
+    }
+  }
+
+  .turn-screen {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: var(--line);
+    background: #000;
+    touch-action: none;
+  }
+
+  /* An upright phone, as a line drawing. */
+  .turn-screen::before {
+    content: "";
+    width: 2rem;
+    height: 3.5rem;
+    border: 1px solid var(--white);
+  }
+
+  .toc-ship:not(.is-video-closed) .artwork-media.is-video {
+    inset: 0;
+    width: calc(var(--video) * 16 / 9);
+    max-width: none;
+    height: var(--video);
+    margin: auto;
+    z-index: 51;
+  }
+
+  .toc-ship:not(.is-video-closed) .artwork-media.is-video:not([hidden]) ~ .video-close {
+    position: fixed;
+    top: 0;
+    right: 0;
+    z-index: 51;
+    display: block;
+    width: var(--close);
+    height: var(--close);
+    border: 0;
+    background: none;
+    cursor: pointer;
+  }
+
+  /* A thin X in the window's top right corner, in a larger area for the finger.
+     Each line turns by 45 degrees, so the X is 1.77rem wide. It is 0.75rem from
+     the two edges. */
+  .video-close::before,
+  .video-close::after {
+    content: "";
+    position: absolute;
+    top: 0.385rem;
+    right: calc(1.635rem - 0.5px);
+    width: 1px;
+    height: 2.5rem;
+    background: var(--white);
+    transform: rotate(45deg);
+  }
+
+  .video-close::after {
+    transform: rotate(-45deg);
+  }
+
+  /* Only black shows while a video is on its way. */
+  .toc-ship:not(.is-video-closed):has(.artwork-info[data-video]:not([hidden])) .turn-screen > *,
+  .toc-ship:not(.is-video-closed):has(.artwork-info[data-video]:not([hidden])) .turn-screen::before {
+    visibility: hidden;
+  }
 }

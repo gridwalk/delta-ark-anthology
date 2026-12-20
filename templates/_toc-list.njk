@@ -7,7 +7,7 @@
 {# With `selected` (an artist URL), the list starts collapsed: every entry is
    gone and the title stays (see page-nav.js). data-home-title is the tab
    title of the listing, for the way back. #}
-<ul class="toc-list{% if selected or about %} is-collapsed{% endif %}{% if about %} is-about{% endif %}"{% if about %} data-view="about"{% endif %} data-home-title="Table of Contents &mdash; Runtime Season"{% for artist in artists %}{% if selected and artist.slug == selected.slug %} data-selected="{{ loop.index0 }}"{% endif %}{% endfor %}>
+<ul class="toc-list{% if selected or about %} is-collapsed is-closed{% endif %}{% if about %} is-about{% endif %}"{% if about %} data-view="about"{% endif %} data-home-title="Table of Contents &mdash; Runtime Season"{% for artist in artists %}{% if selected and artist.slug == selected.slug %} data-selected="{{ loop.index0 }}"{% endif %}{% endfor %}>
   {% if page == 'toc' %}
   <li class="toc-title title-box">
     {# A real link, so it takes clicks where the homepage turns pointer
