@@ -750,16 +750,6 @@ function pickGroup(forClick = false) {
   return group;
 }
 
-// The cursor over each place where a click goes back to the listing: a small
-// line arrow that points down, with its tip on the pointer's place. The black line
-// below the white one keeps it clear over the white lines of the ship and the
-// water.
-const EXIT_SHAPE = '<path d="M6.25 2.5V11.5M3 8.75L6.25 12L9.5 8.75"/>';
-const EXIT_SVG =
-  '<svg xmlns="http://www.w3.org/2000/svg" width="13" height="15" fill="none" stroke-linecap="square">' +
-  `<g stroke="#000" stroke-width="1.5">${EXIT_SHAPE}</g><g stroke="#fff" stroke-width="0.5">${EXIT_SHAPE}</g></svg>`;
-const EXIT_CURSOR = `url("data:image/svg+xml,${encodeURIComponent(EXIT_SVG)}") 6 12, pointer`;
-
 function updatePick(time) {
   // On the artwork view, the ship is one button back to the listing: with the
   // pointer over any container, every container lights, and a click goes
@@ -767,7 +757,7 @@ function updatePick(time) {
   if (focused !== null) {
     const over = pickGroup() !== null;
     highlight.setAll(over);
-    document.body.style.cursor = EXIT_CURSOR;
+    document.body.style.cursor = 'crosshair';
     return;
   }
   highlight.setAll(false);
@@ -776,13 +766,10 @@ function updatePick(time) {
     return;
   }
   const candidate = pickGroup();
-  // On the about view (the exploded ship), the open water goes back too. A drag
-  // there turns the camera, so it keeps the plain cursor.
-  // On the listing, the whole 3D view has the crosshair, also over the
-  // containers: their light and thumbnail show that a click opens them.
-  if (!explodeOn) document.body.style.cursor = 'crosshair';
-  else if (candidate !== null) document.body.style.cursor = 'pointer';
-  else document.body.style.cursor = dragging ? '' : EXIT_CURSOR;
+  // The whole 3D view has the crosshair. On the listing, that is also over the
+  // containers: their light and thumbnail show that a click opens them. On the
+  // about view (the exploded ship), a container has the pointer.
+  document.body.style.cursor = explodeOn && candidate !== null ? 'pointer' : 'crosshair';
   if (candidate !== null && candidate === shipHover) {
     lastOnGroup.x = pointer.x;
     lastOnGroup.y = pointer.y;
