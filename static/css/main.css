@@ -277,11 +277,21 @@ code, pre, kbd, samp {
 /* Justified, newspaper-style. Monospace can't tighten letters to make a line
    fit, so all the slack lands in the word gaps — hyphenation is doing real work
    here, breaking long words instead of letting rivers open up. It relies on the
-   lang attribute in base.njk. */
+   lang attribute in base.njk.
+
+   Only a word of 12 letters or more breaks, with at least 5 letters on each
+   side. That takes the hyphens from a fifth of the lines to about one in 25,
+   with smaller gaps than no hyphens at all. Safari does not know
+   hyphenate-limit-chars, so it gets its own older rules. */
 .artist-body p {
   margin-bottom: 1rem;
   text-align: justify;
+  -webkit-hyphens: auto;
   hyphens: auto;
+  -webkit-hyphenate-limit-before: 5;
+  -webkit-hyphenate-limit-after: 5;
+  -webkit-hyphenate-limit-lines: 1;
+  hyphenate-limit-chars: 12 5 5;
 }
 
 .artist-body p:last-child {
