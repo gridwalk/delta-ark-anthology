@@ -542,11 +542,38 @@ code, pre, kbd, samp {
   background: #000;
 }
 
-.artwork-media img {
+/* A work that is not a video: pages or a text, at its own shape. It scrolls
+   with the page. The space around it stays open, so a click there still goes
+   back to the listing. The padding keeps its end clear of the pager. */
+.artwork-media.is-flowing {
+  position: absolute;
+  background: none;
+  border: 0;
+  padding-bottom: 8rem;
+  pointer-events: none;
+}
+
+.is-flowing > * {
+  pointer-events: auto;
+}
+
+.artwork-page {
   display: block;
   width: 100%;
-  height: 100%;
-  object-fit: contain;
+  height: auto;
+  margin: 0 auto var(--line);
+  background: #000;
+}
+
+.artwork-page.is-tall {
+  max-width: 800px;
+}
+
+.artwork-text {
+  max-width: 80ch;
+  margin: 0 auto;
+  padding: var(--line);
+  background: #000;
 }
 
 /* The marker over a hovered chunk of the ship (see ship-thumb.js): the

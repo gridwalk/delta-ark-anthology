@@ -59,6 +59,30 @@ function jpegSize(file) {
   return null;
 }
 
+// ── A work that is not a video ───────────────────────────────────────────────
+
+/* The work of an artist with no video_url, for the artwork view: a text from
+   work.md, the pages images/page-01.jpg, page-02.jpg, and so on, or else the
+   poster. It shows at its own shape and scrolls with the page (see
+   page-nav.js). Null if there is none. */
+function loadWork(slug) {
+  const dir = path.join(ARTISTS_DIR, slug);
+  const imagesDir = path.join(dir, 'images');
+  const textPath = path.join(dir, 'work.md');
+  const names = fs.existsSync(imagesDir) ? fs.readdirSync(imagesDir) : [];
+  let images = names.filter((name) => /^page-\d+\.jpg$/.test(name)).sort();
+  const html = fs.existsSync(textPath) ? marked(fs.readFileSync(textPath, 'utf8')) : null;
+  if (!html && !images.length) images = names.filter((name) => name === 'poster.jpg');
+  if (!html && !images.length) return null;
+  return {
+    html,
+    images: images.map((name) => ({
+      src: `/artists/${slug}/images/${name}`,
+      ...jpegSize(path.join(imagesDir, name)),
+    })),
+  };
+}
+
 // ── Load all artist data ─────────────────────────────────────────────────────
 
 function loadArtists() {
@@ -98,10 +122,7 @@ function loadArtists() {
       preview: fs.existsSync(path.join(ARTISTS_DIR, folder.name, 'images', 'poster-preview.jpg'))
         ? `/artists/${folder.name}/images/poster-preview.jpg`
         : null,
-      // The full poster, for the artwork view when there is no video.
-      poster: fs.existsSync(path.join(ARTISTS_DIR, folder.name, 'images', 'poster.jpg'))
-        ? `/artists/${folder.name}/images/poster.jpg`
-        : null,
+      work: frontmatter.video_url ? null : loadWork(folder.name),
     });
   }
 

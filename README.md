@@ -80,7 +80,7 @@ Bio and artist statement in markdown here...
 3. Drop any still images into the `images/` subfolder
 4. Run the build (see below)
 
-All frontmatter fields are optional except `name`. Videos should be hosted on Vimeo or YouTube — use the embed URL, not the regular watch URL. Images (stills, portraits) live in the repo.
+All frontmatter fields are optional except `name`. Videos should be hosted on Vimeo or YouTube — use the embed URL, not the regular watch URL. A work that is not a video has no `video_url`. Put its text in `work.md`, or its pages in `images/page-01.jpg`, `images/page-02.jpg`, and so on. It then scrolls with the page. Images (stills, portraits) live in the repo.
 
 The table of contents is generated automatically from all artist folders. Artists are ordered by the `order` field if present, then alphabetically by name.
 

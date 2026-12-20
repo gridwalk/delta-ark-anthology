@@ -109,18 +109,25 @@
 
   // ── Artwork media ────────────────────────────────────────────────────────
   //
-  // The video embed, or else the poster, centred on the laser's end: the
-  // centre of the free space across, and the middle of the window down. The
-  // embed is made when the media shows and removed when it goes, so a video
-  // stops. It comes in at the end of the camera's flight, in MEDIA_STEPS chunks
-  // from the top, and goes in the same chunks from the bottom.
+  // The video embed, centred on the laser's end: the centre of the free space
+  // across, and the middle of the window down. The embed is made when the media
+  // shows and removed when it goes, so a video stops. It comes in at the end of
+  // the camera's flight, in MEDIA_STEPS chunks from the top, and goes in the
+  // same chunks from the bottom.
+  //
+  // A work that is not a video (the template.artwork-work of its article)
+  // starts at the same top, keeps its own shape, and scrolls with the page. It
+  // gets no X and no frame, because it does not fit the box.
   //
   // The ship draws an X and a frame in its place first (see updateCross in
   // ship/src/main.js).
   var media = document.querySelector('.artwork-media');
-  var MEDIA_SHARE = 0.75; // of the free width
-  var MEDIA_MAX = 1200; // pixels wide at most
-  var MEDIA_HEIGHT = 0.75; // of the window height, at most
+  var MEDIA_SHARE = 0.92; // of the free width beside the text column
+  var MEDIA_SHARE_ALONE = 0.75; // of the whole window, as on a phone
+  var MEDIA_MAX = 1800; // pixels wide at most
+  // The lowest place of its bottom edge, as a share of the window height. The
+  // chosen chunk and the pager show under it (see CORNER in ship/src/main.js).
+  var MEDIA_BOTTOM = 0.82;
   var MEDIA_STEPS = 8;
   var MEDIA_STEP = 30; // milliseconds per chunk
   var mediaTimers = [];
@@ -160,12 +167,14 @@
   // .artwork-info in main.css), so its place is known before the panel shows.
   function mediaBox() {
     var space = freeSpace();
-    var width = Math.min(space.width * MEDIA_SHARE, MEDIA_MAX, (window.innerHeight * MEDIA_HEIGHT * 16) / 9);
-    var height = (width * 9) / 16;
     var line = parseFloat(getComputedStyle(list).lineHeight) || 16.5;
     var section = list.closest('.toc') || list;
     var titleRows = parseFloat(getComputedStyle(section).getPropertyValue('--toc-title-rows')) || 3;
     var top = list.getBoundingClientRect().top + window.scrollY + line * (titleRows + 2);
+    var share = space.left > 0 ? MEDIA_SHARE : MEDIA_SHARE_ALONE;
+    var tallest = Math.max(window.innerHeight * MEDIA_BOTTOM - top, 0);
+    var width = Math.min(space.width * share, MEDIA_MAX, (tallest * 16) / 9);
+    var height = (width * 9) / 16;
     return { left: space.centre - width / 2, top: top, width: width, height: height };
   }
 
@@ -252,10 +261,22 @@
   function placeMedia() {
     if (!media || media.hidden) return;
     var box = mediaBox();
+    var left = box.left;
+    var top = box.top;
+    var flows = media.classList.contains('is-flowing');
+    if (flows) {
+      // Beside the text column, or under the text where there is no room.
+      if (freeSpace().left === 0) {
+        top = document.querySelector('.artwork-panel').getBoundingClientRect().bottom + window.scrollY + 24;
+      }
+      var parent = media.offsetParent.getBoundingClientRect();
+      left -= parent.left;
+      top -= parent.top + window.scrollY;
+    }
     media.style.width = box.width + 'px';
-    media.style.height = box.height + 'px';
-    media.style.left = box.left + 'px';
-    media.style.top = box.top + 'px';
+    media.style.height = flows ? '' : box.height + 'px';
+    media.style.left = left + 'px';
+    media.style.top = top + 'px';
   }
 
   function clearMedia() {
@@ -263,8 +284,8 @@
     mediaTimers = [];
   }
 
-  function hasMedia(article) {
-    return Boolean(article && (article.dataset.video || article.dataset.poster));
+  function hasVideo(article) {
+    return Boolean(article && article.dataset.video);
   }
 
   function showMedia(article, delay) {
@@ -274,8 +295,8 @@
     media.hidden = true;
     if (!article) return;
     var video = article.dataset.video;
-    var poster = article.dataset.poster;
-    if (!video && !poster) return;
+    var work = article.querySelector('template.artwork-work');
+    if (!video && !work) return;
 
     mediaTimers.push(setTimeout(function () {
       var element;
@@ -288,10 +309,9 @@
         element.referrerPolicy = 'strict-origin-when-cross-origin';
         element.title = 'Artwork video';
       } else {
-        element = document.createElement('img');
-        element.src = poster;
-        element.alt = '';
+        element = work.content.cloneNode(true);
       }
+      media.classList.toggle('is-flowing', !video);
       media.appendChild(element);
       media.style.clipPath = 'inset(0 0 100% 0)';
       media.hidden = false;
@@ -333,7 +353,7 @@
     // The centre goes first, so the ship has it when it plans the view.
     if (group !== null) sendFocusCenter();
     frame.contentWindow.postMessage(
-      { type: 'ship:focus', group: group, duration: transitionTime() / 1000, frame: hasMedia(article) },
+      { type: 'ship:focus', group: group, duration: transitionTime() / 1000, frame: hasVideo(article) },
       window.location.origin
     );
   }

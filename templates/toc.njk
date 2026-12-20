@@ -45,7 +45,7 @@
       <p class="about-credit">Web design by <a href="https://donhanson.art" target="_blank" rel="noopener">Don Hanson</a></p>
     </article>
     {% for artist in artists %}
-    <article class="artwork-info" data-slug="{{ artist.slug }}"{% if artist.video_url %} data-video="{{ artist.video_url }}"{% endif %}{% if artist.poster %} data-poster="{{ artist.poster }}"{% endif %}{% if not (selected and artist.slug == selected.slug) %} hidden{% endif %}>
+    <article class="artwork-info" data-slug="{{ artist.slug }}"{% if artist.video_url %} data-video="{{ artist.video_url }}"{% endif %}{% if not (selected and artist.slug == selected.slug) %} hidden{% endif %}>
       {# The work title as the headline, then the artist name under it in the
          body face. #}
       {% if artist.work_title %}<h2 class="headline artwork-title">{{ artist.work_title }}</h2>{% endif %}
@@ -57,13 +57,25 @@
       {% if artist.essay_url %}
       <p class="artwork-essay"><a href="{{ artist.essay_url }}" target="_blank" rel="noopener">Read essay &rarr;</a></p>
       {% endif %}
+      {# A work that is not a video: its text or its pages. page-nav.js copies
+         it into the media element when the artwork opens, so the images load
+         only then. #}
+      {% if artist.work %}
+      <template class="artwork-work">
+        {% if artist.work.html %}<div class="artwork-text artist-body">{{ artist.work.html | safe }}</div>{% endif %}
+        {% for image in artist.work.images %}
+        <img class="artwork-page{% if image.height > image.width %} is-tall{% endif %}" src="{{ image.src }}" width="{{ image.width }}" height="{{ image.height }}" alt="{{ artist.work_title }}{% if artist.work.images | length > 1 %}, page {{ loop.index }}{% endif %}">
+        {% endfor %}
+      </template>
+      {% endif %}
     </article>
     {% endfor %}
   </div>
 
-  {# The artwork's media on an artist view: the video embed, or else the
-     poster. It is placed over the laser's end (see page-nav.js), and the
-     embed only exists while it shows, so a video stops when it goes. #}
+  {# The artwork's media on an artist view: the video embed, or else
+     the work's pages or text. It is placed over the laser's end (see
+     page-nav.js), and the embed only exists while it shows, so a video stops
+     when it goes. #}
   <div class="artwork-media" hidden></div>
 
   {# Links to the previous and next artist in the listing's order, in the
