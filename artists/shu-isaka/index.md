@@ -5,7 +5,7 @@ country: ""
 medium: ""
 year: ""
 video_url: ""
-work_url: "https://vimeo.com/manage/videos/1024992557"
+work_url: "https://vimeo.com/1024992557"
 featured_image: ""
 essay_url: ""
 order: 21
@@ -20,7 +20,3 @@ When taken outside, the manuscript resonates with “something uncanny.” The b
 The board game is revealed as a decoy, meant to lure the uncanny figures away from the manuscript by offering them a false objective. Unable to find a winning strategy, the beings ask whether the subject’s virtual-camera body, aided by the medicine, might create a new set of tactics and become a game changer.
 When the subject returns, the medicine is complete, and a spherical space projects another time. Inside, the subject sees the beings complete their strategy just as Chaos approaches and swallows the entire game.
 After consuming the sphere, the subject transforms into Méconnaissance: the non-acting subject. It is not apathetic, but a body in which doing nothing may become performative — capable of confusing the “something” that comes to consume goal-oriented situations.
-
-## About the Artist
-
-(Not updated)

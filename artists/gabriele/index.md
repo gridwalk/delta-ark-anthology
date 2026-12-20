@@ -5,7 +5,7 @@ country: ""
 medium: ""
 year: ""
 video_url: ""
-work_url: "https://gabrielesart.my"
+work_url: "https://gabrielesart.my.canva.site/"
 featured_image: ""
 essay_url: ""
 order: 3
