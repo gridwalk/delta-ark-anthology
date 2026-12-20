@@ -12,18 +12,16 @@
 {% block header %}{% endblock %}
 
 {# The listing runs in 3, 2, or 1 columns by screen width (the breakpoints
-   are in main.css). At each count all columns end on the same row: the rows
-   are the fewest that fit every entry plus a title of at least titleMinRows,
-   and the title spans whatever rows the entries leave spare. The counts for
-   each layout go to the stylesheet as --toc-lines-N and --toc-title-rows-N.
-   The title box is three rows high, with at least one empty row below it, so
-   titleMinRows is 4. With 36 entries: 14, 20, or 40 rows, and a title of 6,
-   4, or 4 rows. #}
-{% set titleMinRows = 4 %}
+   are in main.css). At each count all columns end on the same row, and one
+   empty row is below the title box. So the title box takes up the difference:
+   it is 2, 3, or 4 rows high in 3 columns, 2 or 3 in 2 columns, and 3 in one.
+   The title rows are the box plus its empty row. With 36 entries: a box of 2,
+   3, or 3 rows, and columns of 13, 20, or 40 rows. The counts for each layout
+   go to the stylesheet as --toc-lines-N and --toc-title-rows-N. #}
 {% set entries = artists | length %}
-{% set rows3 = ((entries + titleMinRows) / 3) | round(0, "ceil") %}
-{% set rows2 = ((entries + titleMinRows) / 2) | round(0, "ceil") %}
-{% set rows1 = entries + titleMinRows %}
+{% set rows3 = ((entries + 3) / 3) | round(0, "ceil") %}
+{% set rows2 = ((entries + 3) / 2) | round(0, "ceil") %}
+{% set rows1 = entries + 4 %}
 
 {% block overShip %}
   {# The artwork's media on an artist view: the video embed, or else

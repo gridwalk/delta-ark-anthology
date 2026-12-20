@@ -392,12 +392,18 @@ code, pre, kbd, samp {
 
 /* On the homepage the title box sits at the top of the listing's first
    column. It spans the rows the entries leave spare (--toc-title-rows, set by
-   the template), so every column ends on the same row. The box itself is
-   three rows high, and the template leaves at least one empty row below it. */
+   the template), so every column ends on the same row. The box itself takes
+   all of them but one, so one empty row is below it. */
 .toc-title {
   grid-row: span var(--toc-title-rows, 4);
   align-self: start;
-  height: calc(var(--line) * 3);
+  height: calc(var(--line) * (var(--toc-title-rows, 4) - 1));
+}
+
+/* The "?" box keeps its shape in a lower or a higher title box. */
+.toc-title .title-box-about {
+  width: calc(1.2rem * (var(--toc-title-rows, 4) - 1));
+  margin: calc(0.2rem * (var(--toc-title-rows, 4) - 1));
 }
 
 /* In-page navigation (see page-nav.js). A collapsed row keeps its space, so
@@ -527,7 +533,7 @@ code, pre, kbd, samp {
   position: absolute;
   top: 0;
   right: 0;
-  height: calc(var(--line) * 3);
+  height: calc(var(--line) * (var(--toc-title-rows, 4) - 1)); /* as the title box */
   z-index: 2;
   display: flex;
   gap: calc(var(--pad-y) * 2);
