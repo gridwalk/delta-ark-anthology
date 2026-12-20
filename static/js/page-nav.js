@@ -22,6 +22,7 @@
   // The steps run also with the system's reduce-motion setting. Nothing
   // slides or zooms: whole lines go away in place.
   var ROW_DELAY = 70;
+  var uiClick = window.uiClick || function () {}; // see ui-sound.js
   var HOME_TITLE = list.dataset.homeTitle || document.title;
 
   var entries = Array.prototype.slice.call(list.querySelectorAll('.toc-entry'));
@@ -576,6 +577,7 @@
   }
 
   function openArtist(link, push) {
+    uiClick();
     var name = link.querySelector('.toc-name');
     document.title = (name ? name.textContent + ' — ' : '') + HOME_TITLE.replace(/^.*—\s*/, '');
     if (push) history.pushState({ artist: link.getAttribute('href') }, '', link.getAttribute('href'));
@@ -609,6 +611,7 @@
   var aboutArticle = articles.filter(function (a) { return a.dataset.slug === 'about'; })[0] || null;
   function openAbout(push) {
     if (state === 'about' || !aboutArticle) return;
+    uiClick();
     document.title = 'About — ' + HOME_TITLE.replace(/^.*—\s*/, '');
     if (push) history.pushState({ about: true }, '', '/about/');
     cancelArrival();
@@ -639,6 +642,7 @@
   }
 
   function openHome(push) {
+    uiClick();
     document.title = HOME_TITLE;
     list.classList.remove('is-about');
     state = 'list';
@@ -773,6 +777,15 @@
       showAtArrival(shownInfo, Number(list.dataset.selected));
     }
     // On the about URL, only the text comes in.
+    if (state === 'about' && shownInfo) {
+      stepShade(true);
+      revealInfo(shownInfo, INTRO_PAUSE);
+    }
+    if (state === 'list') {
+      timers.push(setTimeout(function () { step(screenRows(), false); }, INTRO_PAUSE));
+    }
+  });
+
   // The ship can be up before these scripts listen, as when it comes from the
   // cache. Its 'ship:ready' is then lost, so ask for it again.
   var heardReady = false;
@@ -782,21 +795,12 @@
     }, 0);
   });
 
-    if (state === 'about' && shownInfo) {
-      stepShade(true);
-      revealInfo(shownInfo, INTRO_PAUSE);
-    }
-    if (state === 'list') {
-    if (event.data.type === 'ship:ready') heardReady = true;
-      timers.push(setTimeout(function () { step(screenRows(), false); }, INTRO_PAUSE));
-    }
-  });
-
   // On an artist URL, light that artist's chunk as soon as the ship is up.
   window.addEventListener('message', function (event) {
     if (event.origin !== window.location.origin) return;
     if (!frame || event.source !== frame.contentWindow) return;
     if (!event.data) return;
+    if (event.data.type === 'ship:ready') heardReady = true;
     if (event.data.type === 'ship:ready' && list.dataset.selected !== undefined) {
       lightGroup(Number(list.dataset.selected));
       focusGroup(Number(list.dataset.selected), shownInfo);

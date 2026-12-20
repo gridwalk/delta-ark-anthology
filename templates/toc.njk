@@ -79,8 +79,8 @@
      when it goes. #}
   <div class="artwork-media" hidden></div>
 
-  {# Links to the previous and next artist in the listing's order, in the
-     space under the media (see page-nav.js). #}
+  {# Links to the previous and next artist in the listing's order, at
+     the top right of the page (see page-nav.js). #}
   <nav class="artwork-pager" aria-label="More artworks" hidden>
     <a href="/" class="pager-prev" aria-label="Previous"><span>Previous</span></a>
     <a href="/" class="pager-next" aria-label="Next"><span>Next</span></a>
@@ -102,6 +102,7 @@
 {% endblock %}
 
 {% block scripts %}
+<script src="/static/js/ui-sound.js"></script>
 <script src="/static/js/ship-highlight.js"></script>
 <script src="/static/js/ship-thumb.js"></script>
 <script src="/static/js/page-nav.js"></script>
