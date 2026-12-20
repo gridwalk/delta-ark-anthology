@@ -2,7 +2,7 @@
 // Remove this file, its script tag in toc.njk, and the 'ship:tune' message in
 // ship/src/main.js when the values are final.
 //
-// Open the homepage with ?tune=1 to show the panel. The ship sends its current
+// Open the homepage or the about page with ?tune=1 to show the panel. The ship sends its current
 // values with 'ship:ready'. Each slider sends all values back with
 // 'ship:tune'. The panel keeps your values in this browser, so a reload keeps
 // them. "Copy values" copies them as JSON to paste into a chat. The panel
@@ -19,6 +19,11 @@
 
   // [group, key, label, min, max, step]
   var CONTROLS = [
+    ['about', 'distance', 'About page zoom (less = closer)', 25, 45, 0.1],
+    ['about', 'tilt', 'About page tilt (degrees, more = looks up)', -10, 17, 0.1],
+    ['air', 'count', 'Specks in the air (0 = off)', 0, 400, 5],
+    ['air', 'size', 'Speck size', 0.5, 3, 0.25],
+    ['air', 'drift', 'Speck drift (units/s)', 0, 2, 0.05],
     ['ocean', 'light', 'Water dots (0 = off)', 0, 0.3, 0.01],
     ['ocean', 'every', 'Time between waves (s)', 1, 60, 1],
     ['ocean', 'speed', 'Wave speed (units/s)', 2, 60, 1],

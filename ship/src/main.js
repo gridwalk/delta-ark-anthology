@@ -11,6 +11,7 @@ import { createHighlight, startFan } from './highlight.js';
 import { createTowers } from './towers.js';
 import { createLaser, createLine, createRing } from './laser.js';
 import { explodeAmount } from './explode.js';
+import { createMotes } from './motes.js';
 import { createDrop } from './drop.js';
 import { clock, isShown, transition } from './visibility.js';
 import { GROUPING, chooseKept } from './cargo.js';
@@ -91,6 +92,10 @@ const PIXEL_SCALE = Math.min(window.devicePixelRatio, 2);
 // - camera.settle: how fast the camera goes back to the start height,
 //   distance, and look-at point, per second. 0.25 covers most of the way in
 //   about 10 seconds.
+// - about.distance: how far the camera is from the look-at point on the about
+//   view, in units. A smaller number is a closer zoom.
+// - about.tilt: how far the camera looks up on the about view, in degrees. 0 is
+//   level, and below 0 it looks down.
 // - ocean.light: the share of dots in the brightest cells of the water, from 0
 //   to 1 (see the light in water.js). A lit cell has at least 1 dot in 64. 0 is
 //   off.
@@ -98,6 +103,10 @@ const PIXEL_SCALE = Math.min(window.devicePixelRatio, 2);
 // - ocean.speed: how fast a wave goes past the ship, in units per second.
 // - ocean.width: the length of a wave, in units. The ship is 20 long.
 // - ocean.patch: the size of the lit patches, in units.
+// - air.count: the specks in the air around the camera (see motes.js). About
+//   1 in 12 of them shows on the listing at a time. 0 is off.
+// - air.size: their size. 1 is one CSS pixel at a middle distance.
+// - air.drift: how fast they drift, in units per second.
 const TUNE = {
   dither: { levels: 2, dot: 1, strength: 1 },
   fog: { front: 1, back: 4.25, curve: 2.3 },
@@ -105,7 +114,9 @@ const TUNE = {
   tiles: { fogPush: 2.2, lineWeight: 3 },
   smear: { step: 1, rects: 16, size: 0.15, area: 0.6, faces: 1, faceShare: 0.5, clearBlack: 1 },
   camera: { spin: 0.15, hold: 0, settle: 0.02 },
+  about: { distance: 41.6, tilt: -2.6 },
   highlight: { fan: 23, towerOdds: 0.25, towerRate: 20 },
+  air: { count: 100, size: 1, drift: 0.1 },
   ocean: { light: 0.04, every: 18, speed: 14, width: 14, patch: 16 },
 };
 
@@ -132,12 +143,14 @@ SMEAR.faces.value = TUNE.smear.faces;
 zone.share.value = TUNE.smear.faceShare;
 
 function applyTune(next) {
+  const { distance, tilt } = TUNE.about;
   for (const group of Object.keys(TUNE)) {
     for (const key of Object.keys(TUNE[group])) {
       const value = Number(next?.[group]?.[key]);
       if (Number.isFinite(value)) TUNE[group][key] = value;
     }
   }
+  if (distance !== TUNE.about.distance || tilt !== TUNE.about.tilt) tuneAbout();
   controls.autoRotateSpeed = TUNE.camera.spin;
   SMEAR.step.value = TUNE.smear.step;
   SMEAR.rects.value = TUNE.smear.rects;
@@ -228,6 +241,7 @@ const water = createWater({
   drift: 0.3,
 });
 seaScene.add(water);
+const motes = createMotes(seaScene);
 
 const highlight = createHighlight();
 const drop = createDrop(highlight.strength);
@@ -1343,37 +1357,35 @@ const settleOffset = new THREE.Vector3();
 const settleView = new THREE.Spherical();
 // The camera's distance on the listing: the start view's, or farther out in
 // the exploded view, which takes more room.
-const homeRadius = () => (explodeOn ? EXPLODE_VIEW.radius : START_VIEW.radius);
-// The point the camera looks at on the listing. In the exploded view, the
-// camera stands low, at EXPLODE_EYE, a little above the hull, EXPLODE_REACH
-// out from the ship. It looks up at
-// EXPLODE_AIM, about the middle of the exploded stack. The upward tilt puts
-// the hull near the bottom of the view and the stack above it.
-const EXPLODE_EYE = 5;
+const homeRadius = () => (explodeOn ? TUNE.about.distance : START_VIEW.radius);
+// The point the camera looks at on the listing. In the exploded view, it is
+// EXPLODE_AIM, about the middle of the exploded stack, and TUNE.about sets the
+// camera's distance and tilt.
 const EXPLODE_AIM = 15;
-const EXPLODE_REACH = 36;
 const homeTarget = () =>
   explodeOn ? new THREE.Vector3(START_TARGET.x, EXPLODE_AIM, START_TARGET.z) : START_TARGET;
 
 // The exploded view. explodeAmount eases from 0 to 1 and back over
 // EXPLODE_TIME seconds, with an ease in and out. The camera flies to the
-// exploded view's low side view (EXPLODE_VIEW), or back, over the same time,
+// exploded view's side view (TUNE.about), or back, over the same time,
 // and the drift back keeps that view (see homeRadius and homeTarget).
 const EXPLODE_TIME = 1.6; // seconds
 let explodeOn = false;
 let explodeT = 0; // 0 to 1, before the ease
-// The exploded view is a side view: from the starboard side, low, looking
-// across the ship and up at the stack. The automatic turn stops there, and the drift
-// back after a drag returns to this view (see settleCamera). Leaving it, the
-// turn starts again and the camera flies back to the start view's height,
-// from the side it is on.
-// From the target: the distance, and the angle from straight up, past level
-// because the camera is below the target.
-const EXPLODE_VIEW = {
-  radius: Math.hypot(EXPLODE_REACH, EXPLODE_AIM - EXPLODE_EYE),
-  phi: Math.PI / 2 + Math.atan2(EXPLODE_AIM - EXPLODE_EYE, EXPLODE_REACH),
-  theta: 0,
-};
+// The exploded view is a side view, from the starboard side. The automatic turn
+// stops there, and the drift back after a drag returns to this view (see
+// settleCamera). Leaving it, the turn starts again and the camera flies back to
+// the start view's height, from the side it is on.
+// The angle is from straight up: past level when the camera looks up.
+const EXPLODE_THETA = 0;
+const explodePhi = () => Math.PI / 2 + THREE.MathUtils.degToRad(TUNE.about.tilt);
+// Moves the camera to changed values from the tuner, if the about view is open.
+function tuneAbout() {
+  if (!explodeOn || focused !== null) return;
+  const view = new THREE.Spherical(homeRadius(), explodePhi(), EXPLODE_THETA);
+  const target = homeTarget();
+  flight.fly(new THREE.Vector3().setFromSpherical(view).add(target), target, 0.2);
+}
 function setExplode(on) {
   if (on === explodeOn) return;
   explodeOn = on;
@@ -1381,7 +1393,7 @@ function setExplode(on) {
   controls.autoRotate = !on;
   const turn = new THREE.Spherical().setFromVector3(camera.position.clone().sub(controls.target));
   const view = on
-    ? new THREE.Spherical(homeRadius(), EXPLODE_VIEW.phi, EXPLODE_VIEW.theta)
+    ? new THREE.Spherical(homeRadius(), explodePhi(), EXPLODE_THETA)
     : new THREE.Spherical(homeRadius(), START_VIEW.phi, turn.theta);
   const target = homeTarget();
   flight.fly(new THREE.Vector3().setFromSpherical(view).add(target), target, EXPLODE_TIME);
@@ -1398,11 +1410,11 @@ function settleCamera(delta) {
   const k = 1 - Math.exp(-TUNE.camera.settle * delta);
   settleOffset.copy(camera.position).sub(controls.target);
   settleView.setFromVector3(settleOffset);
-  settleView.phi += ((explodeOn ? EXPLODE_VIEW.phi : START_VIEW.phi) - settleView.phi) * k;
+  settleView.phi += ((explodeOn ? explodePhi() : START_VIEW.phi) - settleView.phi) * k;
   // In the exploded view, the turn goes back to the side view too, the short
   // way round.
   if (explodeOn) {
-    let turn = EXPLODE_VIEW.theta - settleView.theta;
+    let turn = EXPLODE_THETA - settleView.theta;
     turn = Math.atan2(Math.sin(turn), Math.cos(turn));
     settleView.theta += turn * k;
   }
@@ -1514,6 +1526,7 @@ renderer.setAnimationLoop(() => {
   water.userData.updateLight(delta, TUNE.ocean, Math.max(1, Math.round(TUNE.dither.dot * PIXEL_SCALE)));
   updateViewOffset(delta);
   updateExplode(delta);
+  motes.update(time, delta, camera, TUNE.air, window.innerHeight, PIXEL_SCALE);
   // After the camera and its picture shift, because the laser aims at a place
   // on the screen.
   updateStub();
@@ -1555,6 +1568,7 @@ if (import.meta.hot) {
     controls.dispose();
     ship.userData.dispose();
     water.userData.dispose();
+    motes.dispose();
     renderer.dispose();
     renderer.domElement.remove();
   });
