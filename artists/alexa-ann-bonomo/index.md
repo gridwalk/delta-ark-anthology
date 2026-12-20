@@ -5,7 +5,7 @@ country: ""
 medium: ""
 year: ""
 video_url: ""
-work_url: "http://hyperviolet.alexaann.net/"
+work_url: ""
 featured_image: ""
 essay_url: ""
 order: 27

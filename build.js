@@ -83,6 +83,43 @@ function loadWork(slug) {
   };
 }
 
+// ── Videos and the link to the original ─────────────────────────────────────
+
+/* The public page of a Vimeo or YouTube embed. */
+function videoPage(embed) {
+  const url = new URL(embed);
+  const id = url.pathname.split('/').pop();
+  if (url.hostname === 'player.vimeo.com') {
+    const hash = url.searchParams.get('h');
+    return `https://vimeo.com/${id}${hash ? `/${hash}` : ''}`;
+  }
+  return `https://www.youtube.com/watch?v=${id}`;
+}
+
+/* The videos of an artist, in order: video_url, then additional_video_urls.
+   video_labels names them, for the buttons that switch between them. */
+function loadVideos(data) {
+  const labels = data.video_labels || [];
+  return [data.video_url, ...(data.additional_video_urls || [])].filter(Boolean).map((src, n) => ({
+    src,
+    label: labels[n] || `Video ${n + 1}`,
+    href: n === 0 && data.work_url ? data.work_url : videoPage(src),
+  }));
+}
+
+/* The link to the original work, from work_url. Null if there is none. */
+function loadLink(data) {
+  if (!/^https?:\/\//.test(data.work_url || '')) return null;
+  const { hostname } = new URL(data.work_url);
+  const host = hostname.replace(/^(www|m)\./, '');
+  if (['vimeo.com', 'youtube.com', 'youtu.be'].includes(host)) return { href: data.work_url, label: 'Open video' };
+  if (host === 'docs.google.com') {
+    // The reading view, not the editor.
+    return { href: data.work_url.replace(/\/edit.*$/, '/preview'), label: 'Read text' };
+  }
+  return { href: data.work_url, label: 'Open work', site: true };
+}
+
 // ── Load all artist data ─────────────────────────────────────────────────────
 
 function loadArtists() {
@@ -122,6 +159,8 @@ function loadArtists() {
       preview: fs.existsSync(path.join(ARTISTS_DIR, folder.name, 'images', 'poster-preview.jpg'))
         ? `/artists/${folder.name}/images/poster-preview.jpg`
         : null,
+      videos: loadVideos(frontmatter),
+      link: loadLink(frontmatter),
       work: frontmatter.video_url ? null : loadWork(folder.name),
     });
   }

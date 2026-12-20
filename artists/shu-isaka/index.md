@@ -5,7 +5,7 @@ country: ""
 medium: ""
 year: ""
 video_url: ""
-work_url: "https://vimeo.com/1024992557"
+work_url: ""
 featured_image: ""
 essay_url: ""
 order: 21

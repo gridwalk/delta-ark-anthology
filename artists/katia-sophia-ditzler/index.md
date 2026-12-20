@@ -7,6 +7,7 @@ year: ""
 video_url: "https://player.vimeo.com/video/799253630"
 additional_video_urls:
   - "https://player.vimeo.com/video/1037263899"
+video_labels: ["DEAD WATER", "LIVING WATER"]
 work_url: "https://vimeo.com/799253630"
 featured_image: ""
 essay_url: ""

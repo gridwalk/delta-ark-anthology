@@ -5,7 +5,7 @@ country: ""
 medium: ""
 year: ""
 video_url: ""
-work_url: "https://www.andyrolfes.info/loose-movement/55usmaamhwi7utqan3uify3jmwiudy"
+work_url: ""
 featured_image: ""
 essay_url: ""
 order: 10
