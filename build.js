@@ -350,6 +350,8 @@ function buildAbout(artists) {
 function copyStatic() {
   if (!fs.existsSync(STATIC_DIR)) return;
   copyDir(STATIC_DIR, path.join(DIST_DIR, 'static'));
+  // Browsers ask for this address on their own, for pages with no icon link.
+  fs.copyFileSync(path.join(STATIC_DIR, 'images', 'favicon.ico'), path.join(DIST_DIR, 'favicon.ico'));
   console.log('  Copied: static assets');
 }
 

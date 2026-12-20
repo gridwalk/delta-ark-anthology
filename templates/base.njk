@@ -5,6 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>{% block title %}Runtime Season{% endblock %}</title>
   {% if meta %}{% include "_meta.njk" %}{% endif %}
+  {# The icon is drawn in whole pixels, so each size is its own file. #}
+  <link rel="icon" type="image/png" sizes="16x16" href="/static/images/favicon-16.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="/static/images/favicon-32.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="/static/images/favicon-192.png">
+  <link rel="apple-touch-icon" href="/static/images/apple-touch-icon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   {% set fontsUrl = "https://fonts.googleapis.com/css2?family=Martian+Mono:wdth,wght@75..112.5,100..800&family=Mona+Sans:wdth,wght@125,900&family=Noto+Sans+SC:wght@100..900&display=swap" %}
