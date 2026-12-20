@@ -156,10 +156,10 @@ function describe(body) {
   return text.slice(0, DESCRIPTION_MAX).replace(/[\s,;:.–—-]*\s\S*$/, '') + '…';
 }
 
-/* The tags of a page (see _meta.njk). An artwork with no poster gets the
-   picture of the site. */
+/* The tags of a page (see _meta.njk). An artwork uses the small copy of its
+   poster from scripts/make-thumbs.js, or else the picture of the site. */
 function pageMeta({ pathname, title, description, artist }) {
-  const poster = artist && path.join(artist.folder, 'images', 'poster.jpg');
+  const poster = artist && path.join(artist.folder, 'images', 'poster-share.jpg');
   const hasPoster = poster && fs.existsSync(poster);
   return {
     type: artist ? 'article' : 'website',
@@ -167,7 +167,7 @@ function pageMeta({ pathname, title, description, artist }) {
     description,
     url: siteUrl(pathname),
     image: {
-      url: siteUrl(hasPoster ? `/artists/${artist.slug}/images/poster.jpg` : '/static/images/og.jpg'),
+      url: siteUrl(hasPoster ? `/artists/${artist.slug}/images/poster-share.jpg` : '/static/images/og.jpg'),
       alt: hasPoster ? title : 'Runtime Season: a red line jumps from dot to dot across a white grid',
       ...jpegSize(hasPoster ? poster : path.join(STATIC_DIR, 'images', 'og.jpg')),
     },

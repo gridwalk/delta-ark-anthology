@@ -14,6 +14,13 @@
    shows it at 8rem high (88px), so 264px is sharp on a 3x screen. A poster
    that is less than 264px high keeps its own height.
 
+   Output: artists/<slug>/images/poster-share.jpg
+
+   The picture in a link preview (see pageMeta in build.js). It is at most
+   1200px on its longer side and about 300 KB, because some chat apps skip a larger
+   file. Its quality goes down in steps, and then its size, until the file is
+   small enough.
+
    This script also limits each poster to 1600px on its longer side.
 
    The script uses macOS `sips`, so it needs no npm package. Run it after you
@@ -30,6 +37,9 @@ const ARTISTS_DIR = path.join(__dirname, '..', 'artists');
 const THUMB_SIZE = 32;
 const PREVIEW_SIZE = 264;
 const POSTER_MAX = 1600;
+const SHARE_SIZES = [1200, 1000, 800];
+const SHARE_QUALITIES = [85, 75, 65];
+const SHARE_BYTES = 300 * 1000;
 const force = process.argv.includes('--force');
 
 function size(file) {
@@ -68,5 +78,17 @@ for (const slug of fs.readdirSync(ARTISTS_DIR).sort()) {
     console.log(`  Made: artists/${slug}/images/${name}`);
     made++;
   }
+
+  const share = path.join(imagesDir, 'poster-share.jpg');
+  if (fs.existsSync(share) && !force) continue;
+  const full = size(poster);
+  const longer = Math.max(full.width, full.height);
+  const tries = SHARE_SIZES.flatMap((px) => SHARE_QUALITIES.map((quality) => [px, quality]));
+  for (const [px, quality] of tries) {
+    sips(['-Z', String(Math.min(px, longer)), '-s', 'formatOptions', String(quality), poster, '--out', share]);
+    if (fs.statSync(share).size <= SHARE_BYTES) break;
+  }
+  console.log(`  Made: artists/${slug}/images/poster-share.jpg`);
+  made++;
 }
 console.log(`Made ${made} file(s).`);
