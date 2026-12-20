@@ -1101,14 +1101,48 @@ a:hover,
    closes it, to that screen. The condition looks at the height and at touch,
    because many phones are wider than 760px on their side. It is also in the
    phone rules above, and in page-nav.js. */
+.toc-ship {
+  --close: 4rem; /* the space for the X */
+}
+
 .turn-screen,
 .video-close {
   display: none;
 }
 
+.video-close {
+  position: fixed;
+  top: 0;
+  right: 0;
+  z-index: 52;
+  width: var(--close);
+  height: var(--close);
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+/* A thin X in the window's top right corner, in a larger area for the finger.
+   Each line turns by 45 degrees, so the X is 1.77rem wide. It is 0.75rem from
+   the two edges. */
+.video-close::before,
+.video-close::after {
+  content: "";
+  position: absolute;
+  top: 0.385rem;
+  right: calc(1.635rem - 0.5px);
+  width: 1px;
+  height: 2.5rem;
+  background: var(--white);
+  transform: rotate(45deg);
+}
+
+.video-close::after {
+  transform: rotate(-45deg);
+}
+
 @media (orientation: landscape) and (max-height: 500px) and (pointer: coarse) {
   .toc-ship {
-    --close: 4rem; /* the space for the X, at both sides of the video */
     --video: min(100vh - 2rem, (100vw - 2 * var(--close)) * 9 / 16);
   }
 
@@ -1149,40 +1183,47 @@ a:hover,
   }
 
   .toc-ship:not(.is-video-closed) .artwork-media.is-video:not([hidden]) ~ .video-close {
-    position: fixed;
-    top: 0;
-    right: 0;
-    z-index: 51;
     display: block;
-    width: var(--close);
-    height: var(--close);
-    border: 0;
-    background: none;
-    cursor: pointer;
-  }
-
-  /* A thin X in the window's top right corner, in a larger area for the finger.
-     Each line turns by 45 degrees, so the X is 1.77rem wide. It is 0.75rem from
-     the two edges. */
-  .video-close::before,
-  .video-close::after {
-    content: "";
-    position: absolute;
-    top: 0.385rem;
-    right: calc(1.635rem - 0.5px);
-    width: 1px;
-    height: 2.5rem;
-    background: var(--white);
-    transform: rotate(45deg);
-  }
-
-  .video-close::after {
-    transform: rotate(-45deg);
   }
 
   /* Only black shows while a video is on its way. */
   .toc-ship:not(.is-video-closed):has(.artwork-info[data-video]:not([hidden])) .turn-screen > *,
   .toc-ship:not(.is-video-closed):has(.artwork-info[data-video]:not([hidden])) .turn-screen::before {
     visibility: hidden;
+  }
+}
+
+/* A tap on an artwork's picture on a phone opens it over the whole window, and
+   a tap or the X closes it (see openPicture in page-nav.js). It is the same
+   element as in the panel, so it must come after the rules for that. The space
+   for the X stays free: above and below the picture on an upright phone, and at
+   its sides on a phone on its side. */
+@media (max-width: 760px), (orientation: landscape) and (max-height: 500px) and (pointer: coarse) {
+  .artwork-media:not(.is-flowing) .artwork-page {
+    cursor: zoom-in;
+  }
+
+  .is-picture-open .artwork-media:not(.is-flowing) {
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    padding: var(--close) 0;
+    border: 0;
+    z-index: 51;
+    touch-action: pinch-zoom;
+  }
+
+  .is-picture-open .artwork-media:not(.is-flowing) .artwork-page {
+    cursor: zoom-out;
+  }
+
+  .is-picture-open .artwork-media:not([hidden]) ~ .video-close {
+    display: block;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 500px) and (pointer: coarse) {
+  .is-picture-open .artwork-media:not(.is-flowing) {
+    padding: 1rem var(--close);
   }
 }

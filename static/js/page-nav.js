@@ -58,6 +58,10 @@
   var closeVideo = document.querySelector('.video-close');
   if (closeVideo) {
     closeVideo.addEventListener('click', function () {
+      if (pictureOpen()) {
+        closePicture();
+        return;
+      }
       uiClick();
       pauseVideo();
       document.body.classList.add('is-video-closed');
@@ -108,6 +112,7 @@
   // A window that changes between the two layouts, as on a tablet that turns.
   phone.addEventListener('change', function () {
     if (state !== 'artist') return;
+    document.body.classList.remove('is-picture-open');
     shipTimers.forEach(clearTimeout);
     shipTimers = [];
     frame.style.clipPath = '';
@@ -381,6 +386,43 @@
     window.scrollTo({ top: 0, behavior: 'smooth' });
   });
 
+  // ── A full-size picture on a phone ──────────────────────────────────────
+  //
+  // A tap on the picture in the panel opens it over the whole window, in the
+  // same chunks as the media, and a tap, the X, or Escape closes it (see
+  // .is-picture-open in main.css). For a work on its own site, the picture is
+  // a link, but here the tap is for the size. "Open work" still goes there.
+  function pictureOpen() {
+    return document.body.classList.contains('is-picture-open');
+  }
+
+  function openPicture() {
+    uiClick();
+    clearMedia();
+    document.body.classList.add('is-picture-open');
+    steps(media, true, null, mediaTimers);
+  }
+
+  function closePicture() {
+    uiClick();
+    clearMedia();
+    steps(media, false, function () {
+      document.body.classList.remove('is-picture-open');
+    }, mediaTimers);
+  }
+
+  if (media) {
+    media.addEventListener('click', function (event) {
+      if (!phone.matches || media.classList.contains('is-flowing') || media.classList.contains('is-video')) return;
+      // With the keyboard, the link in focus gets the click, and it stays a link.
+      var picture = event.target.closest('.artwork-page');
+      if (!picture && !pictureOpen()) return;
+      event.preventDefault();
+      if (pictureOpen()) closePicture();
+      else openPicture();
+    });
+  }
+
   function clearMedia() {
     mediaTimers.forEach(clearTimeout);
     mediaTimers = [];
@@ -462,6 +504,7 @@
   function showMedia(article, delay) {
     if (!media) return;
     clearMedia();
+    document.body.classList.remove('is-picture-open');
     media.innerHTML = '';
     media.hidden = true;
     if (!article) return;
@@ -495,6 +538,7 @@
   function hideMedia() {
     if (!media) return;
     clearMedia();
+    document.body.classList.remove('is-picture-open');
     if (media.hidden) return;
     for (var n = 1; n <= MEDIA_STEPS; n++) {
       (function (n) {
@@ -905,6 +949,10 @@
 
   function escapeHome() {
     if (state === 'list') return;
+    if (pictureOpen()) {
+      closePicture();
+      return;
+    }
     if (document.fullscreenElement || document.webkitFullscreenElement) return;
     if (performance.now() - fullscreenLeft < FULLSCREEN_WAIT) return;
     if (media && media.contains(document.activeElement)) return;
