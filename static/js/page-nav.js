@@ -9,8 +9,8 @@
 // The browser's back button, or a click on the site name, brings the rows
 // back one at a time from the top down.
 //
-// This step shows no artist content yet. A reload at an artist URL still
-// loads the separate artist page.
+// A reload at an artist URL or at the about URL loads the same page, with the
+// listing already collapsed (see buildArtistPages in build.js).
 (function () {
   var list = document.querySelector('.toc-list');
   var frame = document.querySelector('.ship-backdrop');
@@ -36,9 +36,8 @@
   var TILE_STEPS = 8;
   var tileTimers = [];
   var timers = [];
-  // An artist URL starts collapsed, with data-selected set by the template.
   // 'list', 'artist', or 'about'. An artist URL and the about URL start
-  // collapsed (see the templates).
+  // collapsed, with data-selected or data-view set by _toc-list.njk.
   var state =
     list.dataset.view === 'about' ? 'about'
     : list.dataset.selected !== undefined ? 'artist'
@@ -165,9 +164,6 @@
   setColumnEdge();
   window.addEventListener('resize', setColumnEdge);
 
-  // The camera looks at the centre of the media box (see mediaBox), and the
-  // ship's laser goes there and parts into an X. The box is the same for every artist, with or
-  // without media.
   // On the about view, the ship centres itself in the free space right of the
   // text column (see viewCenterX in ship/src/main.js). Elsewhere, null gives
   // back the listing's centre.
@@ -180,6 +176,9 @@
     frame.contentWindow.postMessage({ type: 'ship:explode', on: state === 'about' }, window.location.origin);
   }
 
+  // The camera looks at the centre of the media box (see mediaBox), and the
+  // ship's laser goes there and parts into an X. The box is the same for every
+  // artist, with or without media.
   function sendFocusCenter() {
     if (!frame || !frame.contentWindow || phone.matches) return;
     var box = mediaBox();
@@ -323,7 +322,7 @@
     steps(pager, false, function () { pager.hidden = true; }, pagerTimers);
   }
 
-  // Shows (in = true) or hides an element in MEDIA_STEPS chunks of its
+  // Shows (show = true) or hides an element in MEDIA_STEPS chunks of its
   // height, from the top in, and from the bottom out.
   function steps(element, show, done, timers) {
     for (var n = 1; n <= MEDIA_STEPS; n++) {
@@ -611,7 +610,7 @@
     timers = [];
   }
 
-  // Hides (gone = true) or shows the rows one at a time, in `order`.
+  // Hides (gone = true) or shows the rows one at a time, in the order of `rows`.
   function step(rows, gone) {
     stop();
     var delay = rowDelay(rows.length);
@@ -660,7 +659,6 @@
     }
   }
 
-  // Returns the milliseconds until the last row is gone.
   // The shade behind the text column comes in from left to right in
   // SHADE_STEPS vertical strips, and goes from right to left, at the rows'
   // pace. Its strips span from the window's left edge to where its gradient
@@ -700,6 +698,9 @@
   }
 
   var listScroll = 0;
+
+  // Closes the listing for the view `next`. Returns the milliseconds until
+  // the last row is gone.
   function collapse(next) {
     state = next || 'artist';
     list.classList.add('is-collapsed');
@@ -736,7 +737,6 @@
   function lineHeight() {
     return parseFloat(getComputedStyle(panel).lineHeight) || 16.5;
   }
-
 
   function clearInfo() {
     infoTimers.forEach(clearTimeout);
@@ -901,7 +901,6 @@
     sendViewCenter();
     if (push) history.pushState({}, '', '/');
     // The text goes first, then the listing opens in its place.
-    state = 'list';
     cancelArrival();
     hideMedia();
     hidePager();
