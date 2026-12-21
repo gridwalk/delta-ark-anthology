@@ -431,7 +431,7 @@ function tryLandmark(rand, occ, owner, inVoid, modules, fw, fd, h, midships = fa
     // flat top too.
     const kind = !top ? (r < 0.6 ? 'box' : 'chamfer') : pickKind(LARGE_KINDS, r);
 
-    modules.push({ i: ti, k: tk, y, fw: tw, fd: td, h: th, kind, bridge: false, landmark: true });
+    modules.push({ i: ti, k: tk, y, fw: tw, fd: td, h: th, kind, landmark: true });
     y += th;
   });
   return true;
@@ -447,7 +447,6 @@ function tryLandmark(rand, occ, owner, inVoid, modules, fw, fd, h, midships = fa
 // fallback a bad draw could leave a layout with no giant at all.
 function placeLandmarks(rand, occ, owner, inVoid, modules) {
   let mega = 0;
-  let megaSize = null;
 
   for (let shrink = 0; shrink < 8 && mega === 0; shrink++) {
     const scale = 1 - shrink * 0.09;
@@ -456,10 +455,7 @@ function placeLandmarks(rand, occ, owner, inVoid, modules) {
     const h = Math.max(8, Math.round((20 + Math.floor(rand() * 10)) * scale));
 
     for (let attempt = 0; attempt < 250 && mega === 0; attempt++) {
-      if (tryLandmark(rand, occ, owner, inVoid, modules, fw, fd, h, true)) {
-        mega++;
-        megaSize = [fw, fd, h];
-      }
+      if (tryLandmark(rand, occ, owner, inVoid, modules, fw, fd, h, true)) mega++;
     }
   }
 
@@ -471,8 +467,6 @@ function placeLandmarks(rand, occ, owner, inVoid, modules) {
     const h = 8 + Math.floor(rand() * 7);
     if (tryLandmark(rand, occ, owner, inVoid, modules, fw, fd, h)) rest++;
   }
-
-  return { count: mega + rest, megaSize };
 }
 
 function pack(rand) {
@@ -487,7 +481,7 @@ function pack(rand) {
   // of comparing every module against every other.
   const owner = new Int32Array(NX * NZ * GRID_LAYERS).fill(-1);
   const modules = [];
-  const landmarks = placeLandmarks(rand, occ, owner, inVoid, modules);
+  placeLandmarks(rand, occ, owner, inVoid, modules);
 
   for (let y = 0; y < MAX_LAYERS; y++) {
     for (let i = 0; i < NX; i++) {
@@ -524,8 +518,6 @@ function pack(rand) {
             modules.push({
               i, k, y, fw, fd, h,
               kind: chooseKind(rand, fw, fd, h, support),
-              bridge: support === 'bridge',
-              cantilever: support === 'cantilever',
             });
             placed = true;
             break;
@@ -536,7 +528,7 @@ function pack(rand) {
     }
   }
 
-  return { occ, owner, modules, landmarks };
+  return { occ, owner, modules };
 }
 
 // Two modules are adjacent if one touches the shell of cells surrounding the
@@ -1033,7 +1025,6 @@ export function buildDrop(cargo, group, kept = null, rand = Math.random) {
   geometry.setAttribute('reach', new THREE.Float32BufferAttribute(reach, 1));
   geometry.setAttribute('window', new THREE.Float32BufferAttribute(windows, 1));
   geometry.setIndex(indices);
-  geometry.userData.risers = raised;
   return geometry;
 }
 
@@ -1198,7 +1189,6 @@ export function buildTowers(cargo, group, origin, litAt, { odds, rate, rand = Ma
   geometry.setAttribute('explode', new THREE.Float32BufferAttribute(explodes, 3));
   geometry.setAttribute('mid', new THREE.Float32BufferAttribute(mids, 3));
   geometry.setIndex(indices);
-  geometry.userData.towers = built;
   return geometry;
 }
 
@@ -1582,7 +1572,7 @@ function faceExposed(occ, m, axis, sign) {
 
 export function createCargo(material, seed = defaultSeed(), groups = defaultGroups()) {
   const rand = mulberry32(seed);
-  const { occ, owner, modules, landmarks } = pack(rand);
+  const { occ, owner, modules } = pack(rand);
   const adjacency = buildAdjacency(modules, owner);
   const moduleGroup =
     GROUPING === 'chunks'
@@ -1713,7 +1703,6 @@ export function createCargo(material, seed = defaultSeed(), groups = defaultGrou
   const mesh = new THREE.Mesh(geometry, material);
   mesh.userData.seed = seed;
   mesh.userData.moduleCount = modules.length;
-  mesh.userData.bridgeCount = modules.filter((m) => m.bridge).length;
   mesh.userData.moduleRanges = ranges;
   mesh.userData.moduleBaseY = Float32Array.from(baseHeights);
   mesh.userData.adjacency = adjacency;
@@ -1735,9 +1724,6 @@ export function createCargo(material, seed = defaultSeed(), groups = defaultGrou
   );
   mesh.userData.moduleGroup = moduleGroup;
   mesh.userData.basePositions = Float32Array.from(target.positions);
-  mesh.userData.landmarkCount = landmarks.count;
-  mesh.userData.megaSize = landmarks.megaSize;
-  mesh.userData.cantileverCount = modules.filter((m) => m.cantilever).length;
   initVisibility(mesh);
   // The exploded view's offset of each module (see explode.js), in the
   // cargo's units. Per module in userData.explode, and per vertex in the
