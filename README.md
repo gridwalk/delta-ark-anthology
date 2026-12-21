@@ -40,12 +40,11 @@ runtime-season-anthology/
 │       ├── work.md           # Optional: the text of a work that is not a video
 │       └── images/           # The poster, its small copies, and other images
 ├── templates/                # Nunjucks HTML templates
-│   ├── base.njk              # Shared page shell (head, ship backdrop, header)
+│   ├── base.njk              # Shared page shell (head, loading screen, ship)
 │   ├── toc.njk               # The homepage, the artwork pages, and the About page
 │   ├── _toc-list.njk         # The listing of the artists
 │   ├── _meta.njk             # Link preview tags
-│   ├── _loader.njk           # Loading screen (open /?loading=10 to hold it for 10 seconds)
-│   └── artist.njk, about.njk # Old templates, not used by the build
+│   └── _loader.njk           # Loading screen (open /?loading=10 to hold it for 10 seconds)
 ├── static/                   # CSS, JS, global images
 ├── ship/                     # Source of the 3D ship (Vite project)
 ├── embeds/ship/              # Built ship — commit it after `npm run build:ship`

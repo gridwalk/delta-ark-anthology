@@ -248,14 +248,14 @@ function buildArtistPages(artists) {
 
     // An artist URL serves the homepage with that artist selected, so a
     // reload shows the same view as the in-page navigation (see page-nav.js).
-    // The listing starts collapsed. artist.njk is not used.
+    // The listing starts collapsed.
     const meta = pageMeta({
       pathname: `/artists/${artist.slug}/`,
       title: [artist.name, artist.work_title].filter(Boolean).join(' — '),
       description: describe(artist.body),
       artist,
     });
-    const html = env.render('toc.njk', { artists, selected: artist, page: 'toc', meta });
+    const html = env.render('toc.njk', { artists, selected: artist, meta });
     fs.writeFileSync(path.join(outDir, 'index.html'), html);
     console.log(`  Built: artists/${artist.slug}/index.html`);
   }
@@ -268,7 +268,7 @@ function buildArtistPages(artists) {
    404 — links and bookmarks to it still land on the homepage. */
 function buildTOC(artists) {
   const meta = pageMeta({ pathname: '/', title: 'Runtime Season', description: SITE_DESCRIPTION });
-  fs.writeFileSync(path.join(DIST_DIR, 'index.html'), env.render('toc.njk', { artists, page: 'toc', meta }));
+  fs.writeFileSync(path.join(DIST_DIR, 'index.html'), env.render('toc.njk', { artists, meta }));
   console.log('  Built: index.html');
 
   // Static-host redirect: no server to send a 301, so refresh + replace.
@@ -298,10 +298,9 @@ function buildAbout(artists) {
   const outPath = path.join(DIST_DIR, 'about', 'index.html');
   ensureDir(path.dirname(outPath));
   // The about URL serves the homepage with the about text open, the same as
-  // the artist URLs (see openAbout in page-nav.js). about.njk is no longer
-  // used.
+  // the artist URLs (see openAbout in page-nav.js).
   const meta = pageMeta({ pathname: '/about/', title: 'About', description: SITE_DESCRIPTION });
-  fs.writeFileSync(outPath, env.render('toc.njk', { artists, about: true, page: 'toc', meta }));
+  fs.writeFileSync(outPath, env.render('toc.njk', { artists, about: true, meta }));
   console.log('  Built: about/index.html');
 }
 

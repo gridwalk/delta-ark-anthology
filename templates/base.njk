@@ -13,56 +13,38 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   {% set fontsUrl = "https://fonts.googleapis.com/css2?family=Martian+Mono:wdth,wght@75..112.5,100..800&family=Mona+Sans:wdth,wght@125,900&family=Noto+Sans+SC:wght@100..900&display=swap" %}
-  {% if page == 'toc' %}
-    {# The fonts must not hold up the loading screen, so their stylesheet loads
-       without a block on the first paint. page-nav.js waits for data-done. #}
-    <link rel="preload" as="style" href="{{ fontsUrl | safe }}">
-    <link id="web-fonts" rel="stylesheet" href="{{ fontsUrl | safe }}" media="print" onload="this.media='all';this.dataset.done=1" onerror="this.dataset.done=1">
-    <noscript><link rel="stylesheet" href="{{ fontsUrl | safe }}"></noscript>
-  {% else %}
-    <link href="{{ fontsUrl | safe }}" rel="stylesheet">
-    <link rel="stylesheet" href="/static/css/main.css">
-  {% endif %}
+  {# The fonts must not hold up the loading screen, so their stylesheet loads
+     without a block on the first paint. page-nav.js waits for data-done. #}
+  <link rel="preload" as="style" href="{{ fontsUrl | safe }}">
+  <link id="web-fonts" rel="stylesheet" href="{{ fontsUrl | safe }}" media="print" onload="this.media='all';this.dataset.done=1" onerror="this.dataset.done=1">
+  <noscript><link rel="stylesheet" href="{{ fontsUrl | safe }}"></noscript>
   {% block head %}{% endblock %}
 </head>
 <body class="{% block bodyClass %}{% endblock %}">
 
-  {% if page == 'toc' %}
-    {# The site's stylesheet comes after the loading screen, so it holds up
-       only the page below it. #}
-    {% include "_loader.njk" %}
-    <link rel="stylesheet" href="/static/css/main.css">
-  {% endif %}
+  {# The site's stylesheet comes after the loading screen, so it holds up
+     only the page below it. #}
+  {% include "_loader.njk" %}
+  <link rel="stylesheet" href="/static/css/main.css">
 
-  {% if page == 'toc' %}
-    {# The ship is a self-contained WebGPU build with its own render loop, so
-       it is framed rather than imported. Its source is in ship/, and
-       `npm run build:ship` writes the build to embeds/ship/. The containers
-       above it turn pointer events off in CSS, so drags reach the ship and
-       the listing stays clickable.
-       ?groups= sets aside one group of buildings per listing entry, which
-       ship-highlight.js lights on hover. ?dither=1 adds an ordered dither to
-       the frame. #}
-    <iframe
-      class="ship-backdrop"
-      src="/ship/?groups={{ artists | length }}&dither=1"
-      title="Arcology ship"
-      tabindex="-1"
-      aria-hidden="true"
-      loading="lazy"
-    ></iframe>
-    {# What lies over the ship. #}
-    {% block overShip %}{% endblock %}
-  {% endif %}
-
-  {# The homepage replaces this with a title cell in the listing itself. #}
-  {% block header %}
-  <header class="site-header">
-    <nav class="site-nav">
-      <a href="/" class="nav-home">Runtime Season</a>
-    </nav>
-  </header>
-  {% endblock %}
+  {# The ship is a self-contained WebGPU build with its own render loop, so
+     it is framed rather than imported. Its source is in ship/, and
+     `npm run build:ship` writes the build to embeds/ship/. The containers
+     above it turn pointer events off in CSS, so drags reach the ship and
+     the listing stays clickable.
+     ?groups= sets aside one group of buildings per listing entry, which
+     ship-highlight.js lights on hover. ?dither=1 adds an ordered dither to
+     the frame. #}
+  <iframe
+    class="ship-backdrop"
+    src="/ship/?groups={{ artists | length }}&dither=1"
+    title="Arcology ship"
+    tabindex="-1"
+    aria-hidden="true"
+    loading="lazy"
+  ></iframe>
+  {# What lies over the ship. #}
+  {% block overShip %}{% endblock %}
 
   <main>
     {% block content %}{% endblock %}
