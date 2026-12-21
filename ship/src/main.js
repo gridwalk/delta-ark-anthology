@@ -229,11 +229,6 @@ const shipOptions = { cargoMaterial: highlight.material };
 let ship = createShip(shipOptions);
 scene.add(ship);
 
-// ?ship=0 shows the sea alone, for pages that want the water as a backdrop
-// without the ship. The ship still exists, so everything that reads it works.
-const showShip = query.get('ship') !== '0';
-ship.visible = showShip;
-
 // What the panel views frame: the whole ship, keel to the top of the stacks.
 // The panels draw no water, so the hull below the waterline shows too.
 // Measured now, before the fill collapses the cargo, which would shrink the
@@ -275,7 +270,6 @@ function respawn(create = createShip) {
   scene.remove(ship);
   ship.userData.dispose();
   scene.add((ship = create(shipOptions)));
-  ship.visible = showShip;
   measureShip();
   view = createModuleView(ship.userData.cargo);
   fill = createFill(view, ship.userData.cargo);
