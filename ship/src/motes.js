@@ -1,6 +1,6 @@
 import { DoubleSide, DynamicDrawUsage, InstancedMesh, MathUtils, MeshBasicNodeMaterial, Object3D, PlaneGeometry, Vector3 } from 'three/webgpu';
 
-const MOST = 400; // motes at the top of the tuner's slider
+const MOST = 400; // the most motes that air.count can show
 const REACH = 18; // units from the middle of the field to its sides
 const LOWEST = 0.8; // units above the water
 const SWAY = 0.5; // units that a mote wanders from its path

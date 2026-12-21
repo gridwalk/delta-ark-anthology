@@ -42,10 +42,7 @@ const GUIDE_COLOR = 0x00b49b;
 // and the lo-fi character now comes from the missing AA alone.
 const PIXEL_SCALE = Math.min(window.devicePixelRatio, 2);
 
-// The look of the dither and the fog. The framing page can change these
-// values while the page runs, with a 'ship:tune' message (see onMessage).
-// TUNING: remove the message and the panel on the framing page when these
-// values are final.
+// The settings of the look and the motion.
 // - dither.levels: levels per colour channel.
 // - dither.dot: dot size in CSS pixels.
 // - dither.strength: 0 is the original frame, 1 is the full dither.
@@ -134,36 +131,12 @@ const fogCurve = uniform(TUNE.fog.curve);
 // PROTOTYPE: the pixel smear on the main view, driven by the tile hover (see
 // smear.js and the render loop).
 const SMEAR = createSmearParams();
-// The start values come from TUNE, so the page without the tuner uses them.
 SMEAR.step.value = TUNE.smear.step;
 SMEAR.rects.value = TUNE.smear.rects;
 SMEAR.size.value = TUNE.smear.size;
 SMEAR.clearBlack.value = TUNE.smear.clearBlack;
 SMEAR.faces.value = TUNE.smear.faces;
 zone.share.value = TUNE.smear.faceShare;
-
-function applyTune(next) {
-  const { distance, tilt } = TUNE.about;
-  for (const group of Object.keys(TUNE)) {
-    for (const key of Object.keys(TUNE[group])) {
-      const value = Number(next?.[group]?.[key]);
-      if (Number.isFinite(value)) TUNE[group][key] = value;
-    }
-  }
-  if (distance !== TUNE.about.distance || tilt !== TUNE.about.tilt) tuneAbout();
-  controls.autoRotateSpeed = TUNE.camera.spin;
-  SMEAR.step.value = TUNE.smear.step;
-  SMEAR.rects.value = TUNE.smear.rects;
-  SMEAR.size.value = TUNE.smear.size;
-  SMEAR.clearBlack.value = TUNE.smear.clearBlack;
-  SMEAR.faces.value = TUNE.smear.faces;
-  zone.share.value = TUNE.smear.faceShare;
-  if (!DITHER) return;
-  DITHER.levels.value = TUNE.dither.levels;
-  DITHER.dot.value = Math.max(1, Math.round(TUNE.dither.dot * PIXEL_SCALE));
-  DITHER.strength.value = TUNE.dither.strength;
-  fogCurve.value = TUNE.fog.curve;
-}
 
 const renderer = new THREE.WebGPURenderer({ antialias: false });
 renderer.setPixelRatio(PIXEL_SCALE);
@@ -400,7 +373,6 @@ function onMessage(event) {
   // that index: 0 front, 1 side, 2 top. The cargo layout stays the same. A
   // second click on the same tile soon after flies to the reverse view (see
   // viewForClick).
-  // { type: 'ship:tune', dither: {...}, fog: {...} } sets the TUNE values.
   // { type: 'ship:explode', on } opens or closes the exploded view of the
   // cargo, for the about page (see explode.js and updateExplode).
   // { type: 'ship:hello' } asks for 'ship:ready' again, for a page that began
@@ -477,10 +449,6 @@ function onMessage(event) {
     // The pointer left the thumbnail: the wait for its next place starts now.
     if (markerHeld && !event.data.held) leftAt = clock.value;
     markerHeld = Boolean(event.data.held);
-    return;
-  }
-  if (event.data?.type === 'ship:tune') {
-    applyTune(event.data);
     return;
   }
   if (event.data?.type === 'ship:view') {
@@ -812,8 +780,7 @@ function updatePick(time) {
 // Tells the framing page the ship is running, so it can send its panel frames.
 function sendReady() {
   if (window.parent === window) return;
-  // The TUNE values go with it, so a tuning panel can start from them.
-  window.parent.postMessage({ type: 'ship:ready', tune: TUNE }, window.location.origin);
+  window.parent.postMessage({ type: 'ship:ready' }, window.location.origin);
 }
 sendReady();
 
@@ -1379,13 +1346,6 @@ let explodeT = 0; // 0 to 1, before the ease
 // The angle is from straight up: past level when the camera looks up.
 const EXPLODE_THETA = 0;
 const explodePhi = () => Math.PI / 2 + THREE.MathUtils.degToRad(TUNE.about.tilt);
-// Moves the camera to changed values from the tuner, if the about view is open.
-function tuneAbout() {
-  if (!explodeOn || focused !== null) return;
-  const view = new THREE.Spherical(homeRadius(), explodePhi(), EXPLODE_THETA);
-  const target = homeTarget();
-  flight.fly(new THREE.Vector3().setFromSpherical(view).add(target), target, 0.2);
-}
 function setExplode(on) {
   if (on === explodeOn) return;
   explodeOn = on;
