@@ -10,3 +10,7 @@ context/
 # the changelog, the form exports (with unlisted Drive and Dropbox links to
 # the contributors' masters), and the submissions sheet link.
 docs/
+
+# Local Claude Code settings and agent worktrees.
+.claude/settings.local.json
+.claude/worktrees/
