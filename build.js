@@ -233,7 +233,6 @@ function loadArtists() {
 // ── Build steps ──────────────────────────────────────────────────────────────
 
 function buildArtistPages(artists) {
-  // Each artist URL is the homepage in its collapsed state (see below).
   for (const artist of artists) {
     const outDir = path.join(DIST_DIR, 'artists', artist.slug);
     ensureDir(outDir);
@@ -246,8 +245,7 @@ function buildArtistPages(artists) {
 
     // An artist URL serves the homepage with that artist selected, so a
     // reload shows the same view as the in-page navigation (see page-nav.js).
-    // The listing starts collapsed. artist.njk is kept for the artist
-    // content, which is the next step.
+    // The listing starts collapsed. artist.njk is not used.
     const meta = pageMeta({
       pathname: `/artists/${artist.slug}/`,
       title: [artist.name, artist.work_title].filter(Boolean).join(' — '),
@@ -293,8 +291,6 @@ function buildTOC(artists) {
   console.log('  Built: toc/index.html (redirect to /)');
 }
 
-/* The about page. A placeholder for now: the sea backdrop and a framed
-   block of text. */
 function buildAbout(artists) {
   const outPath = path.join(DIST_DIR, 'about', 'index.html');
   ensureDir(path.dirname(outPath));
@@ -321,8 +317,8 @@ function copyStatic() {
  * templates or rewrites them, so their asset paths must already match the
  * path they are served from.
  *
- * Note these are only unlisted, not private: the repo is public and Pages
- * serves every file to anyone who asks for the URL.
+ * Note these are only unlisted, not private: the web server serves every
+ * file to anyone who asks for the URL.
  */
 function copyEmbeds() {
   if (!fs.existsSync(EMBEDS_DIR)) return;
@@ -341,7 +337,7 @@ function copyEmbeds() {
 // ── Main ─────────────────────────────────────────────────────────────────────
 
 function build() {
-  console.log('\nBuilding Delta Ark Anthology...');
+  console.log('\nBuilding Runtime Season...');
   // Start from an empty dist/, so that a removed page or file does not stay.
   fs.rmSync(DIST_DIR, { recursive: true, force: true });
   ensureDir(DIST_DIR);
