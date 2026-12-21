@@ -27,6 +27,11 @@
   var uiClick = window.uiClick || function () {}; // see ui-sound.js
   var HOME_TITLE = list.dataset.homeTitle || document.title;
 
+  // A click or a key with a modifier keeps its normal job, such as a new tab.
+  function isModified(event) {
+    return event.metaKey || event.ctrlKey || event.shiftKey || event.altKey;
+  }
+
   var entries = Array.prototype.slice.call(list.querySelectorAll('.toc-entry'));
   var title = list.querySelector('.title-box-home');
   var stack = document.querySelector('.ship-panel-stack');
@@ -344,7 +349,7 @@
     pager.addEventListener('click', function (event) {
       var target = event.target.closest('a');
       if (!target || event.button !== 0) return;
-      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      if (isModified(event)) return;
       var link = list.querySelector('.toc-link[href="' + target.getAttribute('href') + '"]');
       if (!link) return;
       event.preventDefault();
@@ -871,7 +876,7 @@
   var aboutLink = list.querySelector('.title-box-about');
   if (aboutLink) {
     aboutLink.addEventListener('click', function (event) {
-      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      if (isModified(event)) return;
       event.preventDefault();
       if (state === 'about') openHome(true);
       else openAbout(true);
@@ -900,9 +905,8 @@
 
   list.addEventListener('click', function (event) {
     var link = event.target.closest('.toc-link');
-    // A modified click keeps its normal job, such as a new tab.
     if (!link || event.defaultPrevented || event.button !== 0) return;
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    if (isModified(event)) return;
     event.preventDefault();
     openArtist(link, true);
   });
@@ -911,7 +915,7 @@
   // listing without a reload. In the listing, it does nothing.
   if (title) {
     title.addEventListener('click', function (event) {
-      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      if (isModified(event)) return;
       event.preventDefault();
       if (state !== 'list') openHome(true);
     });
@@ -945,7 +949,7 @@
 
   document.addEventListener('keydown', function (event) {
     if (event.key !== 'Escape' || event.repeat || event.defaultPrevented || event.isComposing) return;
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    if (isModified(event)) return;
     escapeHome();
   });
 
