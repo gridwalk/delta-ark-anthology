@@ -651,12 +651,15 @@
 
   // The shade behind the text column comes in from left to right in
   // SHADE_STEPS vertical strips, and goes from right to left, at the rows'
-  // pace. Its strips span from the window's left edge to where its gradient
-  // ends (see .artwork-shade in main.css).
+  // pace. When the text starts to appear, the strips that are still to come
+  // slow down, so the last strip comes with the last line of text (see
+  // stretchShade). Its strips span from the window's left edge to where its
+  // gradient ends (see .artwork-shade in main.css).
   var shade = document.querySelector('.artwork-shade');
   var SHADE_STEPS = 8;
   var shadeTimers = [];
   var shadeShown = 0; // strips in view
+  var shadeTarget = 0; // strips in view at the end of the current steps
 
   function shadeWidth() {
     var column = list.querySelector('.toc-title');
@@ -677,12 +680,30 @@
     shadeTimers = [];
     var from = shadeShown;
     var to = show ? SHADE_STEPS : 0;
+    shadeTarget = to;
     var count = Math.abs(to - from);
     for (var n = 1; n <= count; n++) {
       (function (n) {
         shadeTimers.push(setTimeout(function () {
           setShade(from + (show ? n : -n));
         }, n * ROW_DELAY));
+      })(n);
+    }
+  }
+
+  // If the shade still comes in, shows its remaining strips at an even pace
+  // from now until `end` milliseconds from now.
+  function stretchShade(end) {
+    if (shadeTarget !== SHADE_STEPS || shadeShown >= SHADE_STEPS) return;
+    shadeTimers.forEach(clearTimeout);
+    shadeTimers = [];
+    var from = shadeShown;
+    var count = SHADE_STEPS - from;
+    for (var n = 1; n <= count; n++) {
+      (function (n) {
+        shadeTimers.push(setTimeout(function () {
+          setShade(from + n);
+        }, (end * n) / count));
       })(n);
     }
   }
@@ -764,6 +785,7 @@
     infoTimers.push(setTimeout(function () {
       article.style.clipPath = '';
     }, delay + (steps + 1) * INFO_IN));
+    stretchShade(delay + steps * INFO_IN);
   }
 
   // Hides the shown block line by line, from the bottom of what is in the
