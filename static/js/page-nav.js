@@ -521,16 +521,9 @@
       media.classList.toggle('is-flowing', !isBoxed(article));
       media.classList.toggle('is-video', hasVideo(article));
       media.appendChild(element);
-      media.style.clipPath = 'inset(0 0 100% 0)';
       media.hidden = false;
       placeMedia();
-      for (var n = 1; n <= MEDIA_STEPS; n++) {
-        (function (n) {
-          mediaTimers.push(setTimeout(function () {
-            media.style.clipPath = n === MEDIA_STEPS ? '' : 'inset(0 0 ' + (100 - (100 * n) / MEDIA_STEPS) + '% 0)';
-          }, n * MEDIA_STEP));
-        })(n);
-      }
+      steps(media, true, null, mediaTimers);
     }, delay));
   }
 
@@ -539,18 +532,10 @@
     clearMedia();
     document.body.classList.remove('is-picture-open');
     if (media.hidden) return;
-    for (var n = 1; n <= MEDIA_STEPS; n++) {
-      (function (n) {
-        mediaTimers.push(setTimeout(function () {
-          media.style.clipPath = 'inset(0 0 ' + (100 * n) / MEDIA_STEPS + '% 0)';
-        }, n * MEDIA_STEP));
-      })(n);
-    }
-    mediaTimers.push(setTimeout(function () {
+    steps(media, false, function () {
       media.hidden = true;
       media.innerHTML = '';
-      media.style.clipPath = '';
-    }, (MEDIA_STEPS + 1) * MEDIA_STEP));
+    }, mediaTimers);
   }
 
   // Fires the laser from the artist's chunk and flies the camera out along
