@@ -102,8 +102,9 @@ function serve(req, res) {
 
   let filePath = path.join(DIST, urlPath);
 
-  // Keep the resolved path inside dist/.
-  if (!filePath.startsWith(DIST)) {
+  // Keep the resolved path inside dist/. The path separator stops a sibling
+  // folder such as dist-old/ from passing the check.
+  if (filePath !== DIST && !filePath.startsWith(DIST + path.sep)) {
     res.writeHead(403);
     return res.end('Forbidden');
   }
