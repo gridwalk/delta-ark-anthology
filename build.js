@@ -340,6 +340,8 @@ function copyEmbeds() {
 
 function build() {
   console.log('\nBuilding Delta Ark Anthology...');
+  // Start from an empty dist/, so that a removed page or file does not stay.
+  fs.rmSync(DIST_DIR, { recursive: true, force: true });
   ensureDir(DIST_DIR);
 
   const artists = loadArtists();

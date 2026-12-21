@@ -142,19 +142,13 @@ The site is hosted on a plain web server at https://runtimeseason.com/. The serv
    npm ci
    ```
 
-3. Remove the old `dist/` folder. The build does not delete old files in `dist/`, so a page that was removed stays there.
-
-   ```bash
-   rm -r dist
-   ```
-
-4. Build the site with the address of the live site:
+3. Build the site with the address of the live site. The build first deletes the old `dist/` folder.
 
    ```bash
    SITE_URL=https://runtimeseason.com npm run build
    ```
 
-5. Upload the contents of `dist/` to the web root of runtimeseason.com. Replace all old files.
+4. Upload the contents of `dist/` to the web root of runtimeseason.com. Replace all old files.
 
 The finished `dist/` folder is about 47 MB, with about 240 files.
 
