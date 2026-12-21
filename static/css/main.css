@@ -82,11 +82,9 @@ img {
 }
 
 /* ── Backdrop ─────────────────────────────────────────────────────────────────
-   Fixed full-viewport canvas sitting behind the page content. It is decorative
-   and carries no information, so it is hidden from assistive tech and ignores
-   pointer events entirely. */
+   The ship frame fills the viewport behind the page content. It is decorative
+   and carries no information, so it is hidden from assistive tech. */
 
-.scene-backdrop,
 .ship-backdrop {
   position: fixed;
   inset: 0;
@@ -94,15 +92,6 @@ img {
   height: 100%;
   display: block;
   z-index: 0;
-}
-
-/* The lattice is driven entirely by hovering the listing, so it never needs
-   pointer events of its own. */
-.scene-backdrop {
-  pointer-events: none;
-}
-
-.ship-backdrop {
   border: 0;
 }
 
