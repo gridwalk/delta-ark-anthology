@@ -159,10 +159,6 @@ export function createWater({
 
   const water = new THREE.Mesh(geometry, material);
   water.userData.fadeShift = fadeShift;
-  water.userData.amplitude = amplitude;
-  water.userData.speed = speed;
-  water.userData.lineWeight = weight;
-  water.userData.drift = driftRate;
 
   // Moves the light on by `delta` seconds. `tune` is TUNE.ocean in main.js,
   // and `dot` is the size of a dither dot in buffer pixels.

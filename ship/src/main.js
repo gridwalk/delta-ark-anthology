@@ -299,8 +299,8 @@ const LINE_THICKNESS = 0.44;
 // With the dither on, the frame also gets a depth fog. The returned
 // `setFocus(distance)` places the fog band around that distance from the
 // camera: full colour TUNE.fog.front ship lengths before it, black
-// TUNE.fog.back ship lengths past it. Call it each frame, so that a change to
-// TUNE or to the camera shows immediately.
+// TUNE.fog.back ship lengths past it. Call it each frame, so that the band
+// follows the camera.
 //
 // With `tile`, the frame is one of the three tiles: it uses TUNE.tiles for
 // the fog push and the line weight.
@@ -309,8 +309,6 @@ const LINE_THICKNESS = 0.44;
 function buildPipeline(target, viewCamera, { sea = true, depthThreshold, backdrop, hover, tile = false, smearParams = null } = {}) {
   const fog = DITHER ? { near: uniform(0), far: uniform(1), curve: fogCurve } : null;
   const setFocus = (focus) => {
-    // Set here because setFocus runs each frame, so a dial change shows at once.
-    if (tile) outline.thickness.value = LINE_THICKNESS * TUNE.tiles.lineWeight;
     if (!fog) return;
     // In a tile, the band moves closer to the camera, which has the same
     // effect as a ship farther away.
@@ -329,7 +327,8 @@ function buildPipeline(target, viewCamera, { sea = true, depthThreshold, backdro
   // in pixels -- so matching them is done by eye, not by using the same number.
   // Both weights are in buffer pixels, so they track PIXEL_SCALE: these are the
   // half-resolution values doubled, which keeps the on-screen width unchanged.
-  const outline = createOutline(scenePass, { thickness: LINE_THICKNESS, depthThreshold });
+  const thickness = tile ? LINE_THICKNESS * TUNE.tiles.lineWeight : LINE_THICKNESS;
+  const outline = createOutline(scenePass, { thickness, depthThreshold });
 
   const line = hover ? mix(color(LINE_COLOR), color(GUIDE_COLOR), hover) : color(LINE_COLOR);
 
