@@ -37,9 +37,9 @@
     post({ type: 'ship:panels', rects: rects });
   }
 
-  // EXPERIMENT: two-way navigation. A container under the pointer on the
-  // ship lights its group there, and the ship sends { type: 'ship:hover',
-  // group }. The matching name gets the hover look, from the class below.
+  // A container under the pointer on the ship lights its group there, and
+  // the ship sends { type: 'ship:hover', group }. The matching name gets the
+  // hover look, from the class below.
   function markShipHover(group) {
     links.forEach(function (link) {
       link.classList.toggle('is-ship-hover', Number(link.dataset.index) === group);
