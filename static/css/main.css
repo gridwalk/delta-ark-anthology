@@ -18,8 +18,6 @@
 
   /* Line box height, stated as a length so layout can do arithmetic with it. */
   --line: 1.5rem;
-  /* Entries per column in the table of contents before it wraps. */
-  --toc-lines: 5;
 }
 
 *, *::before, *::after {
@@ -99,8 +97,7 @@ img {
    where it is visually empty, since a transparent box is still a hit target.
    Turning pointer events off on the containers and back on for the links
    alone lets drags reach the ship while the listing stays clickable. */
-.toc-ship main,
-.toc-ship .site-header {
+.toc-ship main {
   pointer-events: none;
 }
 
@@ -108,7 +105,6 @@ img {
   pointer-events: auto;
 }
 
-.site-header,
 main {
   position: relative;
   z-index: 1;
@@ -116,18 +112,6 @@ main {
 
 code, pre, kbd, samp {
   color: var(--neutral-gray);
-}
-
-/* Nav */
-
-.site-nav {
-  display: flex;
-  gap: 1.5rem;
-}
-
-.site-nav a {
-  padding: var(--pad-cell);
-  text-decoration: none;
 }
 
 /* Artwork text */

@@ -6,7 +6,7 @@
    text open in the text panel. #}
 {% block title %}{% if selected %}{{ selected.name }}{% if selected.work_title %} &mdash; {{ selected.work_title }}{% endif %}{% elif about %}About{% else %}Table of Contents{% endif %} &mdash; Runtime Season{% endblock %}
 
-{% block bodyClass %}toc-page toc-ship{% if selected %} is-artwork{% endif %}{% endblock %}
+{% block bodyClass %}toc-ship{% if selected %} is-artwork{% endif %}{% endblock %}
 
 {# No header: the title sits in the listing's first column instead. #}
 
