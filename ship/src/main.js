@@ -1384,33 +1384,6 @@ function settleCamera(delta) {
   camera.position.setFromSpherical(settleView).add(controls.target);
 }
 
-// TUNING: frame statistics for the tuning panel. Every half second, the ship
-// sends the frame rate, the average and the slowest frame time, and the
-// number of slow frames (over 25 ms, so a dropped frame at 60 Hz) to the
-// framing page.
-const stats = { frames: 0, total: 0, worst: 0, slow: 0, since: performance.now() };
-function recordFrame(ms) {
-  stats.frames++;
-  stats.total += ms;
-  stats.worst = Math.max(stats.worst, ms);
-  if (ms > 25) stats.slow++;
-  const now = performance.now();
-  if (now - stats.since < 500) return;
-  if (window.parent !== window) {
-    window.parent.postMessage(
-      {
-        type: 'ship:stats',
-        fps: (stats.frames * 1000) / (now - stats.since),
-        avg: stats.total / stats.frames,
-        worst: stats.worst,
-        slow: stats.slow,
-      },
-      window.location.origin,
-    );
-  }
-  Object.assign(stats, { frames: 0, total: 0, worst: 0, slow: 0, since: now });
-}
-
 // The warm-up on a first load. The ship and the framing page share one main
 // thread, so while the ship builds its cargo and compiles its shaders, the
 // page's own animations stall. Thus the ship stays invisible until it runs
@@ -1455,7 +1428,6 @@ renderer.setAnimationLoop(() => {
   if (paused) return;
   const now = performance.now() / 1000;
   const gap = lastTime === null ? 0 : now - lastTime;
-  if (lastTime !== null) recordFrame(gap * 1000);
   lastTime = now;
   const delta = Math.min(gap, MAX_STEP);
   const time = clock.value + delta;
