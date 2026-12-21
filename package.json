@@ -1,7 +1,7 @@
 {
-  "name": "delta-ark-anthology",
+  "name": "runtime-season-anthology",
   "version": "1.0.0",
-  "description": "Static site generator for the Delta Ark Anthology",
+  "description": "Static site generator for Runtime Season",
   "scripts": {
     "build": "node build.js",
     "watch": "node build.js --watch",

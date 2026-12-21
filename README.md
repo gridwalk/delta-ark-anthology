@@ -1,10 +1,10 @@
-# Delta Ark Anthology
+# Runtime Season
 
-A static website for the Delta Ark Anthology — a curated collection of new media art works exploring ecology, machine learning, and politics. Produced by [Source Material](https://sourcematerial.org), Seattle.
+A static website for Runtime Season — a curated collection of new media art works exploring ecology, machine learning, and politics. Produced by [Source Material](https://sourcematerial.org), Seattle.
 
 The site serves as both a teaser for an upcoming book and a standalone online presence for the anthology.
 
-**Live site:** [delta-ark-anthology.futurefocus.studio](https://delta-ark-anthology.futurefocus.studio/)
+**Live site:** [runtimeseason.com](https://runtimeseason.com/)
 
 ---
 
@@ -17,9 +17,10 @@ The site serves as both a teaser for an upcoming book and a standalone online pr
 | [marked](https://marked.js.org/) | Renders markdown bodies to HTML |
 | [gray-matter](https://github.com/jonschlinkert/gray-matter) | Parses YAML frontmatter from `index.md` files |
 | [chokidar](https://github.com/paulmillr/chokidar) | File watching for `npm run watch` |
-| GitHub Actions + GitHub Pages | Automated build and hosting |
+| [three.js](https://threejs.org) | The 3D ship (`ship/`) |
+| [Vite](https://vite.dev) | Builds the ship into `embeds/ship/` |
 
-The generator itself is a single ~180-line script, `build.js`. There is no framework, database, CMS, or server.
+The generator itself is a single script, `build.js`. There is no framework, database, CMS, or server.
 
 ---
 
@@ -32,7 +33,7 @@ There is no database, no CMS, and no server required. Content is edited directly
 ### Site structure
 
 ```
-delta-ark-anthology/
+runtime-season-anthology/
 ├── artists/                  # One folder per artist
 │   └── firstname-lastname/
 │       ├── index.md          # Artist metadata and bio
@@ -44,7 +45,11 @@ delta-ark-anthology/
 │   ├── _loader.njk           # Loading screen (open /?loading=10 to hold it for 10 seconds)
 │   └── home.html             # Splash page (hand-crafted HTML)
 ├── static/                   # CSS, JS, global images
+├── ship/                     # Source of the 3D ship (Vite project)
+├── embeds/ship/              # Built ship — commit it after `npm run build:ship`
+├── scripts/                  # Helper scripts (make-thumbs.js)
 ├── build.js                  # The build script
+├── dev.js                    # Local dev server with rebuild on change
 └── dist/                     # Compiled output — do not edit directly
 ```
 
@@ -52,7 +57,7 @@ delta-ark-anthology/
 
 `build.js` writes the Open Graph tags of each page (`templates/_meta.njk`). An artwork page uses a small copy of its poster (`poster-share.jpg`, about 300 KB at most) and the start of its text. `node scripts/make-thumbs.js` makes that copy. All other pages, and artworks with no poster, use `static/images/og.jpg` (2400 × 1260).
 
-Link previews need full addresses. The deploy reads the address from the GitHub Pages settings, so no domain is in the code. After you change the domain, run the "Build and Deploy" workflow again. A local build has no `SITE_URL`, so its tags have relative paths.
+Link previews need full addresses. No domain is in the code: the build reads it from the `SITE_URL` environment variable. Set `SITE_URL` for each build that goes to the server (see "Building for the server"). A build without `SITE_URL` has relative paths in its tags, so link previews do not work.
 
 ### Pages
 
@@ -95,52 +100,80 @@ The table of contents is generated automatically from all artist folders. Artist
 
 ## Running the build
 
-Install dependencies (first time only):
+You need [Node.js](https://nodejs.org) 24. Install the dependencies (first time only):
 
 ```bash
 npm install
 ```
 
-Build the site:
+To work on the site, start the dev server:
+
+```bash
+npm run dev
+```
+
+Then open http://localhost:8080. The dev server rebuilds the site when you change a file in `artists/`, `templates/`, `static/` or `embeds/`. Set `PORT` to use a different port.
+
+To build the site one time:
 
 ```bash
 npm run build
 ```
 
-Output is written to `dist/`. To preview locally, open `dist/index.html` in a browser or use any static file server:
+Output is written to `dist/`. Do not open `dist/index.html` from the disk: the pages use paths from the root of the domain, so they need a web server.
+
+The ship is a separate Vite build in `ship/`. Run `npm run build:ship` after a change there, and commit the result in `embeds/ship/`. The site build copies `embeds/ship/` into `dist/ship/`, but it does not rebuild the ship.
+
+---
+
+## Building for the server
+
+The site is hosted on a plain web server at https://runtimeseason.com/. The server only needs to serve static files. These are the steps to make the files for the upload:
+
+1. Get the newest `main` branch:
+
+   ```bash
+   git pull
+   ```
+
+2. Install the exact dependencies from `package-lock.json`:
+
+   ```bash
+   npm ci
+   ```
+
+3. Remove the old `dist/` folder. The build does not delete old files in `dist/`, so a page that was removed stays there.
+
+   ```bash
+   rm -r dist
+   ```
+
+4. Build the site with the address of the live site:
+
+   ```bash
+   SITE_URL=https://runtimeseason.com npm run build
+   ```
+
+5. Upload the contents of `dist/` to the web root of runtimeseason.com. Replace all old files.
+
+The finished `dist/` folder is about 47 MB, with about 240 files.
+
+### Server requirements
+
+- Serve the site at the root of the domain (`https://runtimeseason.com/`), not in a subfolder. All links start at `/`.
+- Serve `index.html` for a folder address. For example, `/about/` must serve `/about/index.html`.
+- Send the correct content type for `.js` files (`text/javascript`). The ship loads its code as JavaScript modules, and browsers refuse modules with a wrong type.
+- Use HTTPS.
+
+### Check a build before the upload
+
+Serve `dist/` on your computer with any static file server, then open http://localhost:3000:
 
 ```bash
 npx serve dist
 ```
 
-Watch mode (rebuilds automatically when files change):
-
-```bash
-npm run watch
-```
-
----
-
-## Deployment
-
-The site is deployed via GitHub Pages. Pushing to the `main` branch automatically triggers a GitHub Actions workflow (`.github/workflows/deploy.yml`) that builds the site with Node 24 and publishes the `dist/` folder. No manual build step required.
-
-The live site is served from a custom domain:
-
-- **URL:** https://delta-ark-anthology.futurefocus.studio/
-- **Repository:** [`gridwalk/delta-ark-anthology`](https://github.com/gridwalk/delta-ark-anthology)
-- **Domain config:** the custom domain is set in **Settings → Pages**; an HTTPS certificate is provisioned automatically by GitHub.
-
-The editing-to-live flow is:
-
-1. Edit or add files in `artists/`, `templates/`, or `static/`
-2. Commit and push to `main`
-3. GitHub Actions builds and deploys (about 20–60 seconds)
-4. The live site updates automatically
-
-The workflow is `.github/workflows/deploy.yml`. It runs `npm ci` and `npm run build`, then publishes `dist/` to GitHub Pages.
-
-The ship is a separate Vite build in `ship/`. Run `npm run build:ship` after a change there, and commit the result in `embeds/ship/`. The deploy does not rebuild the ship.
+Check the homepage, one artwork page, and the About page. The link preview tags in `dist/index.html` must start with `https://runtimeseason.com/`.
 
 ---
 

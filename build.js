@@ -123,10 +123,9 @@ function loadLink(data) {
 // ── Link previews (Open Graph) ───────────────────────────────────────────────
 
 /* The address of the site, for the tags that a link preview reads. Those
-   services need full addresses, so a relative path does not work there. The
-   deploy gets the address from the GitHub Pages settings (see deploy.yml), so
-   it follows a change of domain. A local build has none, and its tags keep the
-   relative paths. */
+   services need full addresses, so a relative path does not work there. Set
+   SITE_URL for a build that goes to the server (see the README). A local build
+   has none, and its tags keep the relative paths. */
 const SITE_URL = process.env.SITE_URL || '';
 
 const siteUrl = (pathname) => (SITE_URL ? new URL(pathname, SITE_URL).href : pathname);
