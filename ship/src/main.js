@@ -69,7 +69,7 @@ const PIXEL_SCALE = Math.min(window.devicePixelRatio, 2);
 // - smear.size: the largest rectangle, as a share of the smear area.
 // - smear.area: the smear area, as a share of the ship's width and height on
 //   the screen. 1 is the whole ship. Less keeps the smear nearer its middle.
-// - smear.faces: TEST. 1 puts the smear on faces of the cargo inside the
+// - smear.faces: 1 puts the smear on faces of the cargo inside the
 //   tile's rectangle (see zone.js). 0 puts it on random rectangles. The values
 //   rects, size, and area are for the rectangles only.
 // - smear.faceShare: the share of those faces that are in use.
@@ -128,8 +128,8 @@ const DITHER = new URLSearchParams(window.location.search).get('dither') === '1'
 // only with the dither.
 const fogCurve = uniform(TUNE.fog.curve);
 
-// PROTOTYPE: the pixel smear on the main view, driven by the tile hover (see
-// smear.js and the render loop).
+// The pixel smear on the main view, driven by the tile hover (see smear.js and
+// updateSmear).
 const SMEAR = createSmearParams();
 SMEAR.step.value = TUNE.smear.step;
 SMEAR.rects.value = TUNE.smear.rects;
@@ -542,12 +542,13 @@ function setGroup(group, origin = null) {
 }
 window.addEventListener('message', onMessage);
 
-// EXPERIMENT: two-way navigation. A container under the pointer lights its
-// group, the same as a hover on that group's name, and the framing page
-// marks the name with { type: 'ship:hover', group }.
+// Two-way navigation. A container under the pointer lights its group, the
+// same as a hover on that group's name, and the framing page marks the name
+// with { type: 'ship:hover', group }.
 //
 // The pick casts a ray from the pointer against the grid box of each
-// container in view. A hover hides some containers, so the ray can suddenly
+// container in view. With ?grouping=scatter, a hover hides some containers,
+// so the ray can suddenly
 // pass through to a container of another group. Thus a change waits a short
 // time: PICK_SWITCH to go to another group, PICK_CLEAR to go to none. A
 // short pass over a gap does not flicker the light.
@@ -1262,9 +1263,10 @@ function flyToView(view) {
 // The hovered tile drives the smear. The smear's area follows the ship on the
 // screen, above the waterline, so it stays off the open water. It is a part of
 // the ship's size (TUNE.smear.area), and it moves over the ship with the
-// tile's rectangle: at the rectangle's limit, it reaches the ship's edge. The direction goes from the tile's centre,
-// where the ship is, to the rectangle. The strength grows with the distance
-// and eases in and out. It sets the odds of a step on each frame.
+// tile's rectangle: at the rectangle's limit, it reaches the ship's edge. The
+// direction goes from the tile's centre, where the ship is, to the rectangle.
+// The strength grows with the distance and eases in and out. It sets how
+// often the smear steps (see smearCount).
 //
 // The rectangles get new places only when the pointer enters a tile or moves
 // to another tile. While the pointer stays in one tile, they stay in place.

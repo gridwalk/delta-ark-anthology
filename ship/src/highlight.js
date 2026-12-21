@@ -8,26 +8,6 @@ import { cargoMark } from './zone.js';
 const FADE = 0.12; // seconds for a highlight to come up or go down
 
 /**
- * Lights one highlight group of the cargo at a time.
- *
- * The cargo's fill is black and never reaches the screen -- the compositor
- * only reads the scene pass's depth and normals -- so its colour output is
- * free to carry a mask. This material writes the active group's strength into
- * the red channel and zero everywhere else, and the compositor paints the
- * highlight colour on the strokes wherever that mask is set.
- *
- * Reading the mask from the scene pass, not drawing a second pass, means
- * occlusion comes for free: a grouped module behind another module is not
- * the frontmost surface, so it never writes to the mask.
- *
- * While a group is lit, every other cargo module is hidden, except the ones
- * that chooseKept in cargo.js keeps. main.js sets which modules are in view,
- * and visibility.js times the change as a fast build. A hidden module's vertices all collapse onto one
- * point, as in modules.js, so its triangles rasterise to nothing. Doing it in
- * the vertex shader leaves the position buffer alone, so the fill and crawl
- * effects, which edit that buffer, never see it.
- */
-/**
  * Sets the light times for a fan-out over `group` of `cargo`, starting at
  * time `now`. The light starts at module `origin`, or at the module nearest
  * the group's centre when `origin` is null. Then it moves through touching
@@ -82,6 +62,27 @@ export function startFan(cargo, group, origin, now, rate) {
   return (n) => now + (hops.get(n) ?? last) / rate;
 }
 
+/**
+ * Lights one highlight group of the cargo at a time.
+ *
+ * The cargo's fill is black and never reaches the screen -- the compositor
+ * only reads the scene pass's depth and normals -- so its colour output is
+ * free to carry a mask. This material writes the active group's strength into
+ * the red channel and zero everywhere else, and the compositor paints the
+ * highlight colour on the strokes wherever that mask is set.
+ *
+ * Reading the mask from the scene pass, not drawing a second pass, means
+ * occlusion comes for free: a grouped module behind another module is not
+ * the frontmost surface, so it never writes to the mask.
+ *
+ * With ?grouping=scatter, while a group is lit, every other cargo module is
+ * hidden, except the ones that chooseKept in cargo.js keeps. main.js sets
+ * which modules are in view, and visibility.js times the change as a fast
+ * build. A hidden module's vertices all collapse onto one point, as in
+ * modules.js, so its triangles rasterise to nothing. Doing it in
+ * the vertex shader leaves the position buffer alone, so the fill and crawl
+ * effects, which edit that buffer, never see it.
+ */
 export function createHighlight() {
   const active = uniform(-1);
   const strength = uniform(0);

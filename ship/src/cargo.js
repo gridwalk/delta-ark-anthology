@@ -14,7 +14,7 @@ const VACANCY = 0.17; // chance a scan position is simply left alone
 
 // Footprints in cells. Sorted largest-first at load: the packer takes the
 // biggest thing that fits, which is what produces dense courses. The huge
-// entries are rarely *attempted* (see ATTEMPT_ODDS) so they read as
+// entries are rarely *attempted* (see attemptOdds) so they read as
 // occasional megastructures rather than paving the whole deck.
 const FOOTPRINTS = [
   [8, 6], [6, 6], [8, 4], [5, 5], [6, 4], [6, 3], [4, 4], [5, 2],
@@ -98,10 +98,10 @@ function defaultGroups() {
   return 0;
 }
 
-// EXPERIMENT: how the modules are shared out to the listing's groups, from
-// ?grouping=. 'chunks' (the default) gives each group one contiguous chunk of
-// the layout (see assignChunks). 'scatter' spreads each group over the whole
-// deck (see assignGroups), for the hide and build hover.
+// How the modules are shared out to the listing's groups, from ?grouping=.
+// 'chunks' (the default) gives each group one contiguous chunk of the layout
+// (see assignChunks). 'scatter' spreads each group over the whole deck (see
+// assignGroups), for the hide and build hover.
 export const GROUPING =
   typeof location !== 'undefined' &&
   new URLSearchParams(location.search).get('grouping') === 'scatter'
@@ -558,18 +558,6 @@ function buildAdjacency(modules, owner) {
 
 // --- highlight groups -----------------------------------------------------
 
-// Shares every module out among `groups` groups, so each block on the deck
-// belongs to exactly one group. Group sizes differ by one at most.
-//
-// To spread each group over the whole deck, the modules are sorted along the
-// length and dealt out in runs of `groups`. Every run gives one module to each
-// group, so each group has one module in every stretch of the hull. Inside a
-// run, each module goes to the free group whose nearest module so far is
-// farthest away. That keeps a group's modules apart across the beam and up the
-// stack as well.
-//
-// Takes its own random stream so allocating groups never changes the layout a
-// given ?seed= produces.
 // The outer surface of module m that nothing covers: its top, and each side
 // face, cell by cell, where the next cell is empty. The bottom does not
 // count. In square units.
@@ -738,6 +726,18 @@ function joinStrays(group, groups, adjacency, items) {
   }
 }
 
+// Shares every module out among `groups` groups, so each block on the deck
+// belongs to exactly one group. Group sizes differ by one at most.
+//
+// To spread each group over the whole deck, the modules are sorted along the
+// length and dealt out in runs of `groups`. Every run gives one module to each
+// group, so each group has one module in every stretch of the hull. Inside a
+// run, each module goes to the free group whose nearest module so far is
+// farthest away. That keeps a group's modules apart across the beam and up the
+// stack as well.
+//
+// Takes its own random stream so allocating groups never changes the layout a
+// given ?seed= produces.
 function assignGroups(rand, modules, groups) {
   const group = new Int32Array(modules.length).fill(-1);
   if (!groups) return group;
@@ -807,30 +807,6 @@ const RISERS_MIN = 1;
 const RISERS_MAX = 3;
 
 /**
- * Geometry for the drop fill around one group.
- *
- * Downward: each module of the group is copied downward, one module height at
- * a time, until a copy would meet another module of the group or go through
- * the deck. The last copy is squashed to fit the gap that is left, so each
- * column closes up exactly.
- *
- * Upward: one to three modules of the group, chosen at random on each call,
- * also stack RISE_MIN to RISE_MAX copies on top of themselves. Only modules
- * with room for at least RISE_MIN copies are chosen, so a tower never runs
- * into a module of the group above it. The towers are laid out first and then
- * count as solid, so a column falling from above stops on a tower too.
- *
- * Only the group's own modules and the `kept` modules (see chooseKept) stop a
- * column. The rest of the cargo is hidden
- * while a group is lit, so a column that stopped on a hidden module would end
- * in mid-air.
- *
- * Each vertex carries `reach`: how many layers its copy sits from the module
- * it copies, measured to the far end of the copy. The drop shader shows a
- * copy once its growing front has passed that distance, so columns fall and
- * towers rise together. Returns null when there is nothing to copy.
- */
-/**
  * Chooses the containers that stay in view while `group` is lit.
  *
  * Usually, a lit group hides all the other containers. This keeps about
@@ -883,6 +859,29 @@ export function chooseKept(cargo, group, share, rand = Math.random) {
   return kept;
 }
 
+/**
+ * Geometry for the drop fill around one group.
+ *
+ * Downward: each module of the group is copied downward, one module height at
+ * a time, until a copy would meet another module of the group or go through
+ * the deck. The last copy is squashed to fit the gap that is left, so each
+ * column closes up exactly.
+ *
+ * Upward: one to three modules of the group, chosen at random on each call,
+ * also stack RISE_MIN to RISE_MAX copies on top of themselves. Only modules
+ * with room for at least RISE_MIN copies are chosen, so a tower never runs
+ * into a module of the group above it. The towers are laid out first and then
+ * count as solid, so a column falling from above stops on a tower too.
+ *
+ * Only the group's own modules and the `kept` modules (see chooseKept) stop a
+ * column. The rest of the cargo is hidden while a group is lit, so a column
+ * that stopped on a hidden module would end in mid-air.
+ *
+ * Each vertex carries `reach`: how many layers its copy sits from the module
+ * it copies, measured to the far end of the copy. The drop shader shows a
+ * copy once its growing front has passed that distance, so columns fall and
+ * towers rise together. Returns null when there is nothing to copy.
+ */
 export function buildDrop(cargo, group, kept = null, rand = Math.random) {
   const { modules, moduleGroup, moduleRanges, basePositions } = cargo.userData;
   if (!modules) return null;

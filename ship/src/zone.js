@@ -2,7 +2,7 @@ import { Matrix4, Vector2 } from 'three/webgpu';
 import { abs, attribute, dot, float, floor, fract, normalLocal, select, sin, step, uniform, varying, vec2, vec3, vec4 } from 'three/tsl';
 
 /**
- * TEST: the faces of the cargo that the pixel smear works on (see smear.js).
+ * The faces of the cargo that the pixel smear works on (see smear.js).
  *
  * A face is in the zone when its container is inside the rectangle of the
  * hovered tile, and the face is one of a random share. The containers are
