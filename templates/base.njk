@@ -34,19 +34,19 @@
     <link rel="stylesheet" href="/static/css/main.css">
   {% endif %}
 
-  {% if page == 'toc' or page == 'about' or page == 'artist' %}
+  {% if page == 'toc' %}
     {# The ship is a self-contained WebGPU build with its own render loop, so
        it is framed rather than imported. Its source is in ship/, and
-       `npm run build:ship` writes the build to embeds/ship/. pointer-events are disabled in CSS so
-       its OrbitControls never swallow clicks meant for the listing above.
-       On the homepage, ?groups= sets aside one group of buildings per listing
-       entry, which ship-highlight.js lights on hover. ?dither=1 adds an
-       ordered dither to the frame. On the about and artist
-       pages, ?ship=0 leaves the sea alone, with no ship. #}
+       `npm run build:ship` writes the build to embeds/ship/. The containers
+       above it turn pointer events off in CSS, so drags reach the ship and
+       the listing stays clickable.
+       ?groups= sets aside one group of buildings per listing entry, which
+       ship-highlight.js lights on hover. ?dither=1 adds an ordered dither to
+       the frame. #}
     <iframe
       class="ship-backdrop"
-      src="{% if page == 'toc' %}/ship/?groups={{ artists | length }}&dither=1{% else %}/ship/?ship=0{% endif %}"
-      title="{% if page == 'toc' %}Arcology ship{% else %}Open sea{% endif %}"
+      src="/ship/?groups={{ artists | length }}&dither=1"
+      title="Arcology ship"
       tabindex="-1"
       aria-hidden="true"
       loading="lazy"
