@@ -45,9 +45,5 @@ export function createModuleView(cargo) {
     hideAll() {
       for (let n = 0; n < ranges.length; n++) hide(n);
     },
-    showAll() {
-      positions.set(original);
-      attribute.needsUpdate = true;
-    },
   };
 }

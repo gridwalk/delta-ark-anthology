@@ -102,11 +102,6 @@ export function createOutline(scenePass, options = {}) {
   })();
 
   return {
-    edge,
-    thickness,
-    depthSensitivity,
-    depthThreshold,
-    normalSensitivity,
     /**
      * Composites the ship over `waterPass` by comparing depth rather than
      * masking by silhouette, so the water surface occludes the hull below the

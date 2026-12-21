@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { DEPTH, DRAFT, LOA, halfBeam } from './dimensions.js';
 import { createCargo } from './cargo.js';
 
-export { BEAM, DEPTH, DRAFT, LOA, deckHalfBeam } from './dimensions.js';
+export { BEAM, LOA } from './dimensions.js';
 
 const STATIONS = 26; // sections along the length
 const ARCS = 7; // points per half-section, keel -> deck edge

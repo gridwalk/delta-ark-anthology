@@ -4,9 +4,9 @@ import { initVisibility } from './visibility.js';
 
 // --- tunables -------------------------------------------------------------
 
-export const CELL = 0.32; // grid module, ~6.4 m
-export const LAYER_H = 0.3; // one stacking tier
-export const MAX_LAYERS = 22; // ceiling for ordinary stacking, unreasonable on purpose
+const CELL = 0.32; // grid module, ~6.4 m
+const LAYER_H = 0.3; // one stacking tier
+const MAX_LAYERS = 22; // ceiling for ordinary stacking, unreasonable on purpose
 const GRID_LAYERS = 32; // occupancy depth, so megastructures can overtop it
 const EDGE_MARGIN = 0.18; // keep stacks off the deck edge
 const MODULE_GAP = 0.014; // shrink each module so neighbours never touch
