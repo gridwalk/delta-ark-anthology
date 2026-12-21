@@ -259,28 +259,14 @@ function buildArtistPages(artists) {
 }
 
 /* The listing is the homepage. It renders at the site root with the ship
-   backdrop; /toc-lattice/ keeps the three.js placeholder grid and its
-   hover-to-frame camera. Both come from one shared include.
+   backdrop.
 
    /toc/ was the listing's old home, so it stays as a redirect rather than a
    404 — links and bookmarks to it still land on the homepage. */
 function buildTOC(artists) {
-  const pages = [
-    {
-      file: 'index.html',
-      template: 'toc.njk',
-      page: 'toc',
-      meta: pageMeta({ pathname: '/', title: 'Runtime Season', description: SITE_DESCRIPTION }),
-    },
-    { file: 'toc-lattice/index.html', template: 'toc-lattice.njk', page: 'toc-lattice' },
-  ];
-
-  for (const { file, template, page, meta } of pages) {
-    const outPath = path.join(DIST_DIR, file);
-    ensureDir(path.dirname(outPath));
-    fs.writeFileSync(outPath, env.render(template, { artists, page, meta }));
-    console.log(`  Built: ${file}`);
-  }
+  const meta = pageMeta({ pathname: '/', title: 'Runtime Season', description: SITE_DESCRIPTION });
+  fs.writeFileSync(path.join(DIST_DIR, 'index.html'), env.render('toc.njk', { artists, page: 'toc', meta }));
+  console.log('  Built: index.html');
 
   // Static-host redirect: no server to send a 301, so refresh + replace.
   const redirect = path.join(DIST_DIR, 'toc', 'index.html');
@@ -303,34 +289,6 @@ function buildTOC(artists) {
 `
   );
   console.log('  Built: toc/index.html (redirect to /)');
-}
-
-/* Type specimen: an unlisted page at /type/ that sets the listing in each
-   candidate typeface, for choosing a replacement. Nothing links to it. */
-function buildTypeSpecimen(artists) {
-  const outPath = path.join(DIST_DIR, 'type', 'index.html');
-  ensureDir(path.dirname(outPath));
-  fs.writeFileSync(outPath, env.render('type.njk', { artists, page: 'type' }));
-  console.log('  Built: type/index.html');
-}
-
-/* Headline pairing specimen: an unlisted page at /type/pairing/ that sets
-   candidate headline faces with the Martian Mono body text. The sample artist
-   has a name in letters, with an accent to test the glyph cover, and a work
-   title with a colon and mixed case. */
-const PAIRING_SAMPLE = 'leo-castaneda';
-function buildTypePairing(artists) {
-  const sample = artists.find((a) => a.slug === PAIRING_SAMPLE) || artists[0];
-  // A plain-text excerpt of the body, about two short paragraphs long.
-  const text = (sample.body || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
-  const excerpt = text.length > 420 ? text.slice(0, 420).replace(/\s+\S*$/, '') + '…' : text;
-  const outPath = path.join(DIST_DIR, 'type', 'pairing', 'index.html');
-  ensureDir(path.dirname(outPath));
-  fs.writeFileSync(
-    outPath,
-    env.render('type-pairing.njk', { artists, sample: { ...sample, excerpt }, page: 'type' })
-  );
-  console.log('  Built: type/pairing/index.html');
 }
 
 /* The about page. A placeholder for now: the sea backdrop and a framed
@@ -378,45 +336,6 @@ function copyEmbeds() {
   }
 }
 
-// three.js ships from node_modules rather than being committed.
-//
-// Two things matter about the layout below. The module build imports
-// ./three.core.min.js by relative path, so those two sit together. And the
-// jsm modules import the bare specifier "three", which the import map in
-// base.njk resolves.
-function copyVendor() {
-  const threeDir = path.join(__dirname, 'node_modules', 'three');
-  const outDir = path.join(DIST_DIR, 'static', 'js', 'vendor');
-
-  const core = ['three.module.min.js', 'three.core.min.js'];
-  const jsm = [
-    'lines/LineSegments2.js',
-    'lines/LineSegmentsGeometry.js',
-    'lines/LineMaterial.js',
-  ];
-
-  const missing = [
-    ...core.map((f) => path.join(threeDir, 'build', f)),
-    ...jsm.map((f) => path.join(threeDir, 'examples', 'jsm', f)),
-  ].filter((p) => !fs.existsSync(p));
-
-  if (missing.length) {
-    console.warn(`  Warning: three.js files missing, skipping (${missing.length})`);
-    return;
-  }
-
-  ensureDir(outDir);
-  for (const f of core) {
-    fs.copyFileSync(path.join(threeDir, 'build', f), path.join(outDir, f));
-  }
-  for (const f of jsm) {
-    const dest = path.join(outDir, 'jsm', f);
-    ensureDir(path.dirname(dest));
-    fs.copyFileSync(path.join(threeDir, 'examples', 'jsm', f), dest);
-  }
-  console.log(`  Copied: three.js (${core.length + jsm.length} files)`);
-}
-
 // ── Main ─────────────────────────────────────────────────────────────────────
 
 function build() {
@@ -428,11 +347,8 @@ function build() {
 
   buildArtistPages(artists);
   buildTOC(artists);
-  buildTypeSpecimen(artists);
-  buildTypePairing(artists);
   buildAbout(artists);
   copyStatic();
-  copyVendor();
   copyEmbeds();
 
   console.log('\nDone.\n');
