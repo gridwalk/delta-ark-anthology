@@ -37,13 +37,15 @@ runtime-season-anthology/
 ├── artists/                  # One folder per artist
 │   └── firstname-lastname/
 │       ├── index.md          # Artist metadata and bio
-│       └── images/           # Still images for this artist
+│       ├── work.md           # Optional: the text of a work that is not a video
+│       └── images/           # The poster, its small copies, and other images
 ├── templates/                # Nunjucks HTML templates
-│   ├── base.njk              # Shared page shell (nav, head, footer)
-│   ├── artist.njk            # Individual artist page template
-│   ├── toc.njk               # Table of contents template
+│   ├── base.njk              # Shared page shell (head, ship backdrop, header)
+│   ├── toc.njk               # The homepage, the artwork pages, and the About page
+│   ├── _toc-list.njk         # The listing of the artists
+│   ├── _meta.njk             # Link preview tags
 │   ├── _loader.njk           # Loading screen (open /?loading=10 to hold it for 10 seconds)
-│   └── home.html             # Splash page (hand-crafted HTML)
+│   └── artist.njk, about.njk # Old templates, not used by the build
 ├── static/                   # CSS, JS, global images
 ├── ship/                     # Source of the 3D ship (Vite project)
 ├── embeds/ship/              # Built ship — commit it after `npm run build:ship`
@@ -61,11 +63,15 @@ Link previews need full addresses. No domain is in the code: the build reads it 
 
 ### Pages
 
+All pages except the ship use `templates/toc.njk`. An artwork page and the About page are the homepage with one panel open.
+
 | Page | URL | Source |
 |------|-----|--------|
-| Homepage | `/` | `templates/home.html` |
-| Table of contents | `/toc/` | Auto-generated from all artist folders |
-| Artist page | `/artists/firstname-lastname/` | `artists/firstname-lastname/index.md` |
+| Homepage (the listing) | `/` | All artist folders |
+| Artwork page | `/artists/firstname-lastname/` | `artists/firstname-lastname/index.md` |
+| About page | `/about/` | The about text in `templates/toc.njk` |
+| Old listing address | `/toc/` | A redirect to `/`, written by `build.js` |
+| Ship | `/ship/` | `embeds/ship/`, built from `ship/` |
 
 ---
 
@@ -77,24 +83,24 @@ Link previews need full addresses. No domain is in the code: the build reads it 
 ```markdown
 ---
 name: Artist Name
+work_title: Title of the Work
 country: France
 medium: Video, Essay
 year: 2025
 video_url: https://player.vimeo.com/video/000000000
-featured_image: images/still.jpg
+work_url: https://vimeo.com/000000000
 essay_url: https://example.com/essay
-order: 5
 ---
 
 Bio and artist statement in markdown here...
 ```
 
-3. Drop any still images into the `images/` subfolder
+3. Put the poster in `images/poster.jpg`. Then run `node scripts/make-thumbs.js` to make its small copies (macOS only).
 4. Run the build (see below)
 
 All frontmatter fields are optional except `name`. Videos should be hosted on Vimeo or YouTube — use the embed URL, not the regular watch URL. For more than one video, add an `additional_video_urls` list, and name all of them with `video_labels`. `work_url` is the link to the original work. Do not put a website in `video_url`: a work on its own site shows its poster and the link. A work that is not a video has no `video_url`. Put its text in `work.md`, or its pages in `images/page-01.jpg`, `images/page-02.jpg`, and so on. It then scrolls with the page. Images (stills, portraits) live in the repo.
 
-The table of contents is generated automatically from all artist folders. Artists are ordered by the `order` field if present, then alphabetically by name.
+The listing is generated automatically from all artist folders. Artists are sorted alphabetically by `name`. The build ignores the `order` and `featured_image` fields.
 
 ---
 
@@ -150,7 +156,7 @@ The site is hosted on a plain web server at https://runtimeseason.com/. The serv
 
 4. Upload the contents of `dist/` to the web root of runtimeseason.com. Replace all old files.
 
-The finished `dist/` folder is about 47 MB, with about 240 files.
+The finished `dist/` folder is about 46 MB, with about 200 files.
 
 ### Server requirements
 
