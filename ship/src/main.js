@@ -1022,7 +1022,8 @@ const pixelAt = (depth) =>
   (2 * depth * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)) / window.innerHeight;
 
 // How far `point` is in front of the camera.
-const depthOf = (point) => -point.clone().applyMatrix4(camera.matrixWorldInverse).z;
+const depthPoint = new THREE.Vector3();
+const depthOf = (point) => -depthPoint.copy(point).applyMatrix4(camera.matrixWorldInverse).z;
 
 // The place in the world that shows at (`x`, `y`) in viewport pixels,
 // `depth` in front of the camera.
@@ -1169,13 +1170,14 @@ function updateStub() {
 // while the line stands or moves. `group` is the chunk whose thumbnail shows,
 // or null when the thumbnail must go. After a click, the tip is sent until the
 // laser is at full length, so the thumbnail can leave along the line.
+const tipOnScreen = new THREE.Vector3();
 function sendTip() {
   if (window.parent === window) return;
   const active = laser.visible && (focused === null || laser.moving);
   if (!active && !tipSent) return;
   tipSent = active;
   camera.updateMatrixWorld();
-  const at = laser.tip.clone().project(camera);
+  const at = tipOnScreen.copy(laser.tip).project(camera);
   window.parent.postMessage(
     {
       type: 'ship:tip',
@@ -1333,8 +1335,8 @@ const homeRadius = () => (explodeOn ? TUNE.about.distance : START_VIEW.radius);
 // EXPLODE_AIM, about the middle of the exploded stack, and TUNE.about sets the
 // camera's distance and tilt.
 const EXPLODE_AIM = 15;
-const homeTarget = () =>
-  explodeOn ? new THREE.Vector3(START_TARGET.x, EXPLODE_AIM, START_TARGET.z) : START_TARGET;
+const EXPLODE_TARGET = new THREE.Vector3(START_TARGET.x, EXPLODE_AIM, START_TARGET.z);
+const homeTarget = () => (explodeOn ? EXPLODE_TARGET : START_TARGET);
 
 // The exploded view. explodeAmount eases from 0 to 1 and back over
 // EXPLODE_TIME seconds, with an ease in and out. The camera flies to the

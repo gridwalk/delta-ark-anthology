@@ -33,6 +33,13 @@ export function createFlight(camera, controls) {
     return { x: -p.x / p.z, y: -p.y / p.z, depth: -p.z };
   };
 
+  // Scratch values for update, so a flight allocates nothing per frame.
+  const target = new Vector3();
+  const offset = new Spherical();
+  const back = new Vector3();
+  const place = new Vector3();
+  const lookFrom = new Vector3();
+
   return {
     /** How far the current flight is, 0 to 1. 1 when there is none. */
     get progress() { return flight ? flight.t : 1; },
@@ -75,8 +82,8 @@ export function createFlight(camera, controls) {
       const e = flight.ease(flight.t);
       const { from, to } = flight;
 
-      const target = new Vector3().lerpVectors(flight.fromTarget, flight.toTarget, e);
-      const offset = new Spherical(
+      target.lerpVectors(flight.fromTarget, flight.toTarget, e);
+      offset.set(
         MathUtils.lerp(from.radius, to.radius, e),
         MathUtils.lerp(from.phi, to.phi, e),
         from.theta + flight.turn * e,
@@ -86,10 +93,10 @@ export function createFlight(camera, controls) {
         // one that shows the point at its place.
         const { point, from: a, to: b, share } = flight.held;
         const p = flight.ease(Math.min(1, flight.t / share));
-        const back = new Vector3().setFromSpherical(offset);
-        camera.lookAt(camera.position.clone().sub(back));
+        back.setFromSpherical(offset);
+        camera.lookAt(lookFrom.copy(camera.position).sub(back));
         const depth = a.depth * Math.pow(b.depth / a.depth, e);
-        const place = new Vector3(MathUtils.lerp(a.x, b.x, p), MathUtils.lerp(a.y, b.y, p), -1);
+        place.set(MathUtils.lerp(a.x, b.x, p), MathUtils.lerp(a.y, b.y, p), -1);
         camera.position.copy(point).sub(place.multiplyScalar(depth).applyQuaternion(camera.quaternion));
         target.copy(camera.position).sub(back);
       } else {

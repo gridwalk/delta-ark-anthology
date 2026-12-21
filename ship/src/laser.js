@@ -108,6 +108,10 @@ export function createLaser(scene, options) {
   // from the camera. A tip that comes toward the camera at an even pace in the
   // world speeds up on the screen. With this, its pace on the screen is even.
   let skew = 1;
+  // Scratch values for trim, which runs on each frame.
+  const nearPoint = new Vector3();
+  const farPoint = new Vector3();
+  const trimEnd = new Vector3();
 
   const stands = () => tip.distanceToSquared(start) > 1e-6;
 
@@ -161,17 +165,17 @@ export function createLaser(scene, options) {
      * on each frame, after the other changes.
      */
     trim(pixels, camera, width, height) {
-      const near = tip.clone().applyMatrix4(camera.matrixWorldInverse).z;
-      const far = start.clone().applyMatrix4(camera.matrixWorldInverse).z;
+      const near = nearPoint.copy(tip).applyMatrix4(camera.matrixWorldInverse).z;
+      const far = farPoint.copy(start).applyMatrix4(camera.matrixWorldInverse).z;
       // A start behind the camera has no place on the screen.
       if (near >= 0 || far >= 0) return;
-      const a = start.clone().project(camera);
-      const b = tip.clone().project(camera);
+      const a = farPoint.copy(start).project(camera);
+      const b = nearPoint.copy(tip).project(camera);
       const length = Math.hypot(((b.x - a.x) * width) / 2, ((b.y - a.y) * height) / 2);
       const s = length > pixels ? 1 - pixels / length : 0;
       // From a share of the line on the screen to a share of it in the world.
       const depths = far / near;
-      line.place(start, start.clone().lerp(tip, (s * depths) / (1 - s + s * depths)));
+      line.place(start, trimEnd.copy(start).lerp(tip, (s * depths) / (1 - s + s * depths)));
     },
 
     /** Takes the line away at once. */
