@@ -15,17 +15,8 @@ const env = nunjucks.configure(TEMPLATES_DIR, { autoescape: true });
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
-function slugify(name) {
-  return name
-    .toLowerCase()
-    .replace(/\s+/g, '-')
-    .replace(/[^a-z0-9-]/g, '');
-}
-
 function ensureDir(dir) {
-  if (!fs.existsSync(dir)) {
-    fs.mkdirSync(dir, { recursive: true });
-  }
+  fs.mkdirSync(dir, { recursive: true });
 }
 
 function copyDir(src, dest) {
