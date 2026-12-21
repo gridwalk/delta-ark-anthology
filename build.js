@@ -357,17 +357,3 @@ function build() {
 }
 
 build();
-
-// ── Watch mode ───────────────────────────────────────────────────────────────
-
-if (process.argv.includes('--watch')) {
-  const chokidar = require('chokidar');
-  console.log('Watching for changes...\n');
-
-  chokidar
-    .watch(['artists', 'templates', 'static'], { ignoreInitial: true })
-    .on('all', (event, filePath) => {
-      console.log(`  ${event}: ${filePath}`);
-      build();
-    });
-}

@@ -16,7 +16,7 @@ The site serves as both a teaser for an upcoming book and a standalone online pr
 | [Nunjucks](https://mozilla.github.io/nunjucks/) | HTML templating (`templates/*.njk`) |
 | [marked](https://marked.js.org/) | Renders markdown bodies to HTML |
 | [gray-matter](https://github.com/jonschlinkert/gray-matter) | Parses YAML frontmatter from `index.md` files |
-| [chokidar](https://github.com/paulmillr/chokidar) | File watching for `npm run watch` |
+| [chokidar](https://github.com/paulmillr/chokidar) | File watching for the dev server (`npm run dev`) |
 | [three.js](https://threejs.org) | The 3D ship (`ship/`) |
 | [Vite](https://vite.dev) | Builds the ship into `embeds/ship/` |
 

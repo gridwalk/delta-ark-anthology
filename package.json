@@ -4,7 +4,6 @@
   "description": "Static site generator for Runtime Season",
   "scripts": {
     "build": "node build.js",
-    "watch": "node build.js --watch",
     "dev": "node dev.js",
     "dev:ship": "vite ship",
     "build:ship": "vite build ship"
