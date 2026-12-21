@@ -19,7 +19,7 @@ import { onTheWay } from './travel.js';
 import { screenBox } from './screen-box.js';
 import { zone } from './zone.js';
 import { createPanels, fitView, VIEWS } from './panels.js';
-import { createFlight, easeInOutSine } from './flight.js';
+import { createFlight, easeInOutCubic, easeInOutSine } from './flight.js';
 import { createDitherParams, dither } from './dither.js';
 import { createSmearParams, smear } from './smear.js';
 
@@ -117,8 +117,11 @@ const TUNE = {
   ocean: { light: 0.04, every: 18, speed: 14, width: 14, patch: 16 },
 };
 
+// The query string of the page URL, for the flags below.
+const query = new URLSearchParams(window.location.search);
+
 // ?dither=1 puts an ordered dither on every view (see dither.js).
-const DITHER = new URLSearchParams(window.location.search).get('dither') === '1'
+const DITHER = query.get('dither') === '1'
   ? createDitherParams({ ...TUNE.dither, dot: TUNE.dither.dot * PIXEL_SCALE })
   : null;
 
@@ -228,7 +231,7 @@ scene.add(ship);
 
 // ?ship=0 shows the sea alone, for pages that want the water as a backdrop
 // without the ship. The ship still exists, so everything that reads it works.
-const showShip = new URLSearchParams(window.location.search).get('ship') !== '0';
+const showShip = query.get('ship') !== '0';
 ship.visible = showShip;
 
 // What the panel views frame: the whole ship, keel to the top of the stacks.
@@ -1363,8 +1366,7 @@ function updateExplode(delta) {
   const goal = explodeOn ? 1 : 0;
   if (explodeT === goal) return;
   explodeT = goal > explodeT ? Math.min(1, explodeT + delta / EXPLODE_TIME) : Math.max(0, explodeT - delta / EXPLODE_TIME);
-  const t = explodeT;
-  explodeAmount.value = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+  explodeAmount.value = easeInOutCubic(explodeT);
 }
 
 function settleCamera(delta) {
@@ -1401,8 +1403,8 @@ const warm = {
   done: false,
   frames: 0,
   started: performance.now() / 1000,
-  begun: window.parent === window || !new URLSearchParams(window.location.search).get('groups'),
-  panelsReady: !new URLSearchParams(window.location.search).get('groups'),
+  begun: window.parent === window || !query.get('groups'),
+  panelsReady: !query.get('groups'),
 };
 document.body.style.opacity = '0';
 
