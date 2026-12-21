@@ -166,6 +166,37 @@ function pageMeta({ pathname, title, description, artist }) {
 
 // ── Load all artist data ─────────────────────────────────────────────────────
 
+/* The data of one artist, from artists/<slug>/index.md. */
+function loadArtist(slug, mdPath) {
+  const folder = path.join(ARTISTS_DIR, slug);
+  const { data: frontmatter, content } = matter(fs.readFileSync(mdPath, 'utf8'));
+  const body = marked(content);
+
+  // The listing icon comes from a fixed file name, so it needs no
+  // front-matter field. scripts/make-thumbs.js makes it from poster.jpg.
+  // The template needs its size for the width and height attributes.
+  const thumbPath = path.join(folder, 'images', 'poster-thumb.jpg');
+  const thumbSize = fs.existsSync(thumbPath) ? jpegSize(thumbPath) : null;
+
+  return {
+    ...frontmatter,
+    body,
+    slug,
+    folder,
+    thumb: thumbSize
+      ? { src: `/artists/${slug}/images/poster-thumb.jpg`, ...thumbSize }
+      : null,
+    // The larger picture over a hovered cluster of the ship (see
+    // ship-thumb.js). scripts/make-thumbs.js makes it too.
+    preview: fs.existsSync(path.join(folder, 'images', 'poster-preview.jpg'))
+      ? `/artists/${slug}/images/poster-preview.jpg`
+      : null,
+    videos: loadVideos(frontmatter),
+    link: loadLink(frontmatter),
+    work: frontmatter.video_url ? null : loadWork(slug),
+  };
+}
+
 function loadArtists() {
   if (!fs.existsSync(ARTISTS_DIR)) return [];
 
@@ -180,33 +211,13 @@ function loadArtists() {
       continue;
     }
 
-    const raw = fs.readFileSync(mdPath, 'utf8');
-    const { data: frontmatter, content } = matter(raw);
-    const body = marked(content);
-
-    // The listing icon comes from a fixed file name, so it needs no
-    // front-matter field. scripts/make-thumbs.js makes it from poster.jpg.
-    // The template needs its size for the width and height attributes.
-    const thumbPath = path.join(ARTISTS_DIR, folder.name, 'images', 'poster-thumb.jpg');
-    const thumbSize = fs.existsSync(thumbPath) ? jpegSize(thumbPath) : null;
-
-    artists.push({
-      ...frontmatter,
-      body,
-      slug: folder.name,
-      folder: path.join(ARTISTS_DIR, folder.name),
-      thumb: thumbSize
-        ? { src: `/artists/${folder.name}/images/poster-thumb.jpg`, ...thumbSize }
-        : null,
-      // The larger picture over a hovered cluster of the ship (see
-      // ship-thumb.js). scripts/make-thumbs.js makes it too.
-      preview: fs.existsSync(path.join(ARTISTS_DIR, folder.name, 'images', 'poster-preview.jpg'))
-        ? `/artists/${folder.name}/images/poster-preview.jpg`
-        : null,
-      videos: loadVideos(frontmatter),
-      link: loadLink(frontmatter),
-      work: frontmatter.video_url ? null : loadWork(folder.name),
-    });
+    // An error in the front matter, such as bad YAML or a bad video URL,
+    // names the file, so that it is easy to find.
+    try {
+      artists.push(loadArtist(folder.name, mdPath));
+    } catch (err) {
+      throw new Error(`artists/${folder.name}/index.md: ${err.message}`, { cause: err });
+    }
   }
 
   // Always alphabetical by contributor name. `sensitivity: 'base'` makes the
