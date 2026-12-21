@@ -30,6 +30,7 @@ const MIME = {
   '.gif': 'image/gif',
   '.webp': 'image/webp',
   '.woff2': 'font/woff2',
+  '.ico': 'image/x-icon',
 };
 
 // ── Live-reload clients ──────────────────────────────────────────────────────
