@@ -165,6 +165,10 @@ The finished `dist/` folder is about 47 MB, with about 240 files.
 - Send the correct content type for `.js` files (`text/javascript`). The ship loads its code as JavaScript modules, and browsers refuse modules with a wrong type.
 - Use HTTPS.
 
+### Preview on GitHub Pages
+
+Until runtimeseason.com is live, a preview stays on GitHub Pages at https://delta-ark-anthology.futurefocus.studio/ for the stakeholders. Each push to `main` runs the workflow `.github/workflows/deploy.yml`, which builds the site and publishes it there. When the server is live, delete that workflow and turn off GitHub Pages in **Settings → Pages**.
+
 ### Check a build before the upload
 
 Serve `dist/` on your computer with any static file server, then open http://localhost:3000:
